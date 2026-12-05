@@ -1,0 +1,16 @@
+{
+  "name": "ocaudit-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OCAudit OpenCart security extension UI bundle and unit tests",
+  "scripts": {
+    "build:ui": "esbuild ui/src/index.js --bundle --format=iife --minify --target=es2019 --outfile=ui/ocaudit-app.js",
+    "build": "npm run build:ui && php build.php --skip-ui-build",
+    "test": "node --test test/*.test.mjs",
+    "test:php": "php test/php/run.php"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

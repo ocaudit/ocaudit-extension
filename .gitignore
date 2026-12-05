@@ -1,0 +1,40 @@
+# Build output & archives
+dist/
+*.zip
+SHA256SUMS.txt
+*.tmp
+*.tmp.*
+
+# Local development & test harnesses
+deploy-local.sh
+*.local.sh
+.scratch/
+
+# Environment & credentials
+.env
+.env.*
+*.pem
+*.key
+
+# Runtime caches, logs & tooling
+*.log
+ocaudit_last_report.json
+ocaudit_last_report.json.php
+ocaudit_update_check.json
+ocaudit_update_check.json.php
+.phpunit.result.cache
+.php-cs-fixer.cache
+node_modules/
+vendor/
+
+# OS & editor files
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

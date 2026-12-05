@@ -1,0 +1,32 @@
+{# OpenCart 3 Twig disables autoescape; escape every scalar value explicitly with |e / |url_encode. #}
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <h1>{{ heading_title|e }}</h1>
+      <ul class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+        <li><a href="{{ breadcrumb.href|e }}">{{ breadcrumb.text|e }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if php_error %}
+    <div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> {{ php_error|e }}</div>
+    {% else %}
+    <div
+      id="ocaudit-root"
+      data-ui-theme="bs3"
+      data-ajax-url="{{ ajax_url|e }}"
+      data-oc-version="{{ oc_version|e }}"
+      data-php-version="{{ php_version|e }}"
+      data-plugin-version="{{ plugin_version|e }}"
+      data-has-api-key="{{ has_api_key|e }}"
+      data-key-prefix="{{ key_prefix|e }}"
+    ></div>
+    <script src="view/javascript/ocaudit/ocaudit-app.js?v={{ (asset_version ?: plugin_version)|url_encode }}"></script>
+    {% endif %}
+  </div>
+</div>
+{{ footer }}

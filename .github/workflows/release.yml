@@ -1,0 +1,439 @@
+name: Build & Release OpenCart Extension
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-php:
+    name: PHP ${{ matrix.php }} Lint & Build Check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.1', '7.4', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, zip
+          coverage: none
+
+      - name: Lint PHP & Template Files
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+        run: |
+          set -euo pipefail
+          PATHS=(core test/php adapters/oc15 adapters/oc23 adapters/oc3)
+          case "$PHP_VERSION" in
+            8.*)
+              PATHS+=(adapters/oc4)
+              ;;
+          esac
+
+          php -l build.php
+          COUNT=0
+          while IFS= read -r -d '' file; do
+            php -l "$file"
+            COUNT=$((COUNT + 1))
+          done < <(find "${PATHS[@]}" -type f \( -name '*.php' -o -name '*.tpl' \) -print0 | sort -z)
+
+          if [ "$COUNT" -eq 0 ]; then
+            echo "ERROR: No PHP/TPL files found to lint." >&2
+            exit 1
+          fi
+          echo "Linted ${COUNT} PHP/TPL files + build.php cleanly on PHP ${PHP_VERSION}."
+
+      - name: Run PHP Unit Tests on PHP ${{ matrix.php }}
+        run: php test/php/run.php
+
+      - name: Smoke-test Packager on PHP ${{ matrix.php }}
+        run: php build.php --skip-ui-build all
+
+  build:
+    name: Build & Verify Release Packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, zip
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install UI Dependencies & Run JS Unit Tests
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+
+      - name: Lint JavaScript & Validate Release Metadata
+        run: |
+          set -euo pipefail
+          JS_COUNT=0
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+            JS_COUNT=$((JS_COUNT + 1))
+          done < <(find ui -type f -name '*.js' -print0 | sort -z)
+
+          if [ "$JS_COUNT" -eq 0 ]; then
+            echo "ERROR: No JavaScript files found under ui/." >&2
+            exit 1
+          fi
+          echo "Syntax-checked ${JS_COUNT} JavaScript file(s)."
+
+          php -r '
+            require "core/EnvironmentContext.php";
+            $pluginVersion = \OCAudit\Core\EnvironmentContext::PLUGIN_VERSION;
+            $meta = json_decode((string) file_get_contents("adapters/oc4/install.json"), true);
+            if (!is_array($meta)) {
+              fwrite(STDERR, "ERROR: Invalid JSON in adapters/oc4/install.json\n");
+              exit(1);
+            }
+            if (($meta["code"] ?? "") !== "ocaudit") {
+              fwrite(STDERR, "ERROR: adapters/oc4/install.json code must be ocaudit\n");
+              exit(1);
+            }
+            if (($meta["version"] ?? "") !== $pluginVersion) {
+              fwrite(STDERR, "ERROR: Version mismatch: install.json=" . ($meta["version"] ?? "") . " vs PLUGIN_VERSION=" . $pluginVersion . "\n");
+              exit(1);
+            }
+            $ref = getenv("GITHUB_REF") ?: "";
+            $refName = getenv("GITHUB_REF_NAME") ?: "";
+            if (strpos($ref, "refs/tags/v") === 0) {
+              if (!preg_match("/^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$/", $refName)) {
+                fwrite(STDERR, "ERROR: Invalid release tag format: " . $refName . "\n");
+                exit(1);
+              }
+              $tagVersion = substr($refName, 1);
+              if ($tagVersion !== $pluginVersion) {
+                fwrite(STDERR, "ERROR: Tag version (" . $tagVersion . ") does not match EnvironmentContext::PLUGIN_VERSION (" . $pluginVersion . ").\n");
+                exit(1);
+              }
+            }
+            echo "Metadata verified for version " . $pluginVersion . "\n";
+          '
+
+      - name: Build OpenCart 1.5 / 2.3 / 3.0 / 4.x Packages
+        run: |
+          set -euo pipefail
+          php build.php all
+          node --check ui/ocaudit-app.js
+          (
+            cd dist
+            sha256sum \
+              ocaudit-oc15.zip \
+              ocaudit-oc23.ocmod.zip \
+              ocaudit-oc3.ocmod.zip \
+              ocaudit.ocmod.zip \
+              > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Verify ZIP Integrity & Archive Contents
+        run: |
+          set -euo pipefail
+          verify_archive() {
+            local archive="$1"
+            shift
+            if [ ! -f "$archive" ]; then
+              echo "ERROR: Missing archive: $archive" >&2
+              exit 1
+            fi
+            unzip -tq "$archive"
+
+            local entries
+            entries="$(unzip -Z1 "$archive")"
+            if printf '%s\n' "$entries" | grep -E -i '(^/|\\|(^|/)\.\.(/|$)|(^|/)\.DS_Store$|(^|/)Thumbs\.db$|(^|/)Desktop\.ini$|(^|/)\._|(^|/)\.git(/|$)|(^|/)\.env(\.|$)|(^|/)__MACOSX(/|$)|(^|/)node_modules(/|$)|(^|/)test(/|$)|(^|/)ui/src(/|$))'; then
+              echo "ERROR: Unsafe or junk entry detected in $archive" >&2
+              exit 1
+            fi
+
+            local expected
+            for expected in "$@"; do
+              if ! printf '%s\n' "$entries" | grep -Fxq "$expected"; then
+                echo "ERROR: Missing expected entry '$expected' in $archive" >&2
+                exit 1
+              fi
+            done
+          }
+
+          verify_archive "dist/ocaudit-oc15.zip" \
+            "INSTALL.txt" \
+            "upload/admin/controller/module/ocaudit.php" \
+            "upload/system/library/ocaudit/autoload.php" \
+            "upload/admin/view/javascript/ocaudit/ocaudit-app.js"
+
+          verify_archive "dist/ocaudit-oc23.ocmod.zip" \
+            "upload/admin/controller/extension/module/ocaudit.php" \
+            "upload/system/library/ocaudit/autoload.php" \
+            "upload/admin/view/javascript/ocaudit/ocaudit-app.js"
+
+          verify_archive "dist/ocaudit-oc3.ocmod.zip" \
+            "upload/admin/controller/extension/module/ocaudit.php" \
+            "upload/system/library/ocaudit/autoload.php" \
+            "upload/admin/view/javascript/ocaudit/ocaudit-app.js"
+
+          verify_archive "dist/ocaudit.ocmod.zip" \
+            "install.json" \
+            "admin/controller/module/ocaudit.php" \
+            "system/library/ocaudit/autoload.php" \
+            "admin/view/javascript/ocaudit/ocaudit-app.js"
+
+      - name: Upload Verified Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocaudit-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release & Sync API
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint-php, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download Verified Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ocaudit-dist
+          path: dist
+
+      - name: Verify Artifact Checksums Before Release
+        run: |
+          set -euo pipefail
+          (
+            cd dist
+            sha256sum -c SHA256SUMS.txt
+          )
+
+      - name: Extract Release Notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const os = require("os");
+            const path = require("path");
+
+            const tag = process.env.GITHUB_REF_NAME || "";
+            const version = tag.replace(/^v/, "");
+            if (!version) {
+              console.error("ERROR: GITHUB_REF_NAME is empty.");
+              process.exit(1);
+            }
+
+            const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const raw = fs.readFileSync("CHANGELOG.md", "utf8").replace(/^\uFEFF/, "");
+            const lines = raw.split(/\r?\n/);
+
+            const headerRe = new RegExp(`^##\\s+\\[${escapeRegExp(version)}\\](?:\\s|$)`);
+            const startIdx = lines.findIndex((l) => headerRe.test(l.trim()));
+            if (startIdx === -1) {
+              console.error(`ERROR: Missing CHANGELOG.md section for version [${version}]. Add a "## [${version}] - YYYY-MM-DD" entry before tagging.`);
+              process.exit(1);
+            }
+
+            const bodyLines = [];
+            for (let i = startIdx + 1; i < lines.length; i++) {
+              const trimmed = lines[i].trim();
+              if (/^##\s+/.test(trimmed) || /^\[[^\]]+\]:\s+\S+/.test(trimmed)) break;
+              bodyLines.push(lines[i]);
+            }
+            while (bodyLines.length && (bodyLines[bodyLines.length - 1].trim() === "" || bodyLines[bodyLines.length - 1].trim() === "---")) {
+              bodyLines.pop();
+            }
+            const section = bodyLines.join("\n").trim();
+            if (!section) {
+              console.error(`ERROR: Empty CHANGELOG.md section for version [${version}].`);
+              process.exit(1);
+            }
+
+            const downloadTable = [
+              "### Which File Should I Download?",
+              "",
+              "| OpenCart Version | File to Download | How to Install / Update |",
+              "| --- | --- | --- |",
+              "| **OpenCart 4.x** (`4.0.2+`, `4.1.x`) | `ocaudit.ocmod.zip` | Upload via **Extensions → Installer** and click **Install** |",
+              "| **OpenCart 3.0.x** | `ocaudit-oc3.ocmod.zip` | Upload via **Extensions → Installer** |",
+              "| **OpenCart 2.3.x** | `ocaudit-oc23.ocmod.zip` | Upload via **Extensions → Extension Installer** |",
+              "| **OpenCart 1.5.x** (`1.5.6.x`) | `ocaudit-oc15.zip` | Extract `upload/` into your store root directory |",
+              "",
+              "Your license key and settings are preserved automatically when updating. Check `SHA256SUMS.txt` to verify file integrity.",
+            ].join("\n");
+
+            const outDir = process.env.RUNNER_TEMP || os.tmpdir();
+            const notesPath = path.join(outDir, "release_notes.md");
+            const summaryPath = path.join(outDir, "release_summary.txt");
+            fs.writeFileSync(notesPath, section + "\n\n---\n\n" + downloadTable + "\n", "utf8");
+
+            // Strip inline Markdown cleanly for the 1-line plain-text in-plugin update banner.
+            const stripMarkdown = (text) => text
+              .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+              .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+              .replace(/`([^`]+)`/g, "$1")
+              .replace(/(?<!\\)\*\*([^*]+?)(?<!\\)\*\*/g, "$1")
+              .replace(/(?<!\\)__([^_]+?)(?<!\\)__/g, "$1")
+              .replace(/(?<!\\)~~([^~]+?)(?<!\\)~~/g, "$1")
+              .replace(/(?<!\\)\*([^*]+?)(?<!\\)\*/g, "$1")
+              .replace(/(^|[^\w\\])_([^_]+?)(?<!\\)_(?=[^\w]|$)/g, "$1$2")
+              .replace(/\\([\\`*_{}[\]()#+\-.!])/g, "$1")
+              .replace(/\s+/g, " ")
+              .trim();
+
+            const sectionLines = section.split("\n");
+            let bulletLines = sectionLines.filter((l) => /^[-*]\s+/.test(l));
+            if (bulletLines.length === 0) {
+              bulletLines = sectionLines.map((l) => l.trim()).filter((l) => /^[-*]\s+/.test(l));
+            }
+            const bullets = bulletLines
+              .map((l) => stripMarkdown(l.replace(/^[-*]\s+/, "")))
+              .filter(Boolean);
+
+            let summary = bullets.slice(0, 2).join(" • ") || `OCAudit v${version}`;
+            if (summary.length > 280) {
+              const cut = summary.slice(0, 277);
+              const lastSpace = cut.lastIndexOf(" ");
+              summary = (lastSpace > 180 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:•\s-]+$/, "") + "...";
+            }
+            fs.writeFileSync(summaryPath, summary, "utf8");
+          '
+          cat "${RUNNER_TEMP}/release_notes.md"
+          echo "--- 1-line update summary ---"
+          cat "${RUNNER_TEMP}/release_summary.txt"
+          echo ""
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OCAudit ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/release_notes.md
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          files: |
+            dist/ocaudit-oc15.zip
+            dist/ocaudit-oc23.ocmod.zip
+            dist/ocaudit-oc3.ocmod.zip
+            dist/ocaudit.ocmod.zip
+            dist/SHA256SUMS.txt
+
+      - name: Sync all 4 release archives to extension.opencartaudit.com
+        env:
+          OCAUDIT_RELEASE_TOKEN: ${{ secrets.OCAUDIT_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${OCAUDIT_RELEASE_TOKEN:-}" ]; then
+            echo "::warning::OCAUDIT_RELEASE_TOKEN secret is not set; skipping release API sync."
+            exit 0
+          fi
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          CHANGELOG="$(cat "${RUNNER_TEMP}/release_summary.txt")"
+          RESP_FILE="${RUNNER_TEMP}/release_resp.json"
+
+          for entry in \
+            "1.5:dist/ocaudit-oc15.zip" \
+            "2.3:dist/ocaudit-oc23.ocmod.zip" \
+            "3.0:dist/ocaudit-oc3.ocmod.zip" \
+            "4.x:dist/ocaudit.ocmod.zip"; do
+            BRANCH="${entry%%:*}"
+            FILE="${entry#*:}"
+
+            if [ ! -f "$FILE" ]; then
+              echo "ERROR: Release archive missing: ${FILE}" >&2
+              exit 1
+            fi
+
+            LOCAL_SHA256="$(sha256sum "$FILE" | awk '{print $1}')"
+            echo "Syncing branch=${BRANCH} file=${FILE} version=${VERSION} sha256=${LOCAL_SHA256}..."
+
+            ATTEMPT=1
+            MAX_ATTEMPTS=3
+            HTTP_CODE="000"
+            CURL_EXIT=0
+
+            while [ "$ATTEMPT" -le "$MAX_ATTEMPTS" ]; do
+              rm -f "$RESP_FILE"
+              set +e
+              HTTP_CODE="$(curl -sS --connect-timeout 15 --max-time 120 \
+                -o "$RESP_FILE" -w "%{http_code}" \
+                -X POST "https://extension.opencartaudit.com/v1/releases/admin/upload" \
+                -H "Authorization: Bearer ${OCAUDIT_RELEASE_TOKEN}" \
+                --form-string "version=${VERSION}" \
+                --form-string "opencart_branch=${BRANCH}" \
+                --form-string "changelog=${CHANGELOG}" \
+                --form-string "mark_latest=true" \
+                -F "file=@${FILE};type=application/zip")"
+              CURL_EXIT=$?
+              set -e
+
+              if [ "$CURL_EXIT" -eq 0 ] && { [ "$HTTP_CODE" = "201" ] || [ "$HTTP_CODE" = "409" ]; }; then
+                break
+              fi
+
+              if [ "$CURL_EXIT" -ne 0 ] || [ "$HTTP_CODE" = "000" ] || [[ "$HTTP_CODE" =~ ^(429|5[0-9]{2})$ ]]; then
+                if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
+                  echo "Transient sync error for branch ${BRANCH} (curl=${CURL_EXIT}, http=${HTTP_CODE}); retrying in $((ATTEMPT * 3))s..." >&2
+                  sleep $((ATTEMPT * 3))
+                  ATTEMPT=$((ATTEMPT + 1))
+                  continue
+                fi
+              fi
+              break
+            done
+
+            if [ -f "$RESP_FILE" ]; then
+              cat "$RESP_FILE"
+              echo ""
+            fi
+
+            if [ "$CURL_EXIT" -ne 0 ]; then
+              echo "ERROR: Release sync curl failed for branch ${BRANCH} (exit ${CURL_EXIT}, HTTP ${HTTP_CODE})." >&2
+              exit 1
+            fi
+
+            if [ "$HTTP_CODE" = "409" ]; then
+              echo "Release ${VERSION} for branch ${BRANCH} already exists on API (HTTP 409); continuing."
+              continue
+            fi
+
+            if [ "$HTTP_CODE" != "201" ]; then
+              echo "ERROR: Release sync failed for branch ${BRANCH} with HTTP ${HTTP_CODE}." >&2
+              exit 1
+            fi
+
+            LOCAL_SHA256="$LOCAL_SHA256" RESP_FILE="$RESP_FILE" node -e '
+              const fs = require("fs");
+              const body = JSON.parse(fs.readFileSync(process.env.RESP_FILE, "utf8"));
+              if (typeof body.sha256 === "string" && body.sha256.length > 0 && body.sha256.toLowerCase() !== process.env.LOCAL_SHA256.toLowerCase()) {
+                console.error(`ERROR: SHA-256 mismatch from API: expected ${process.env.LOCAL_SHA256}, got ${body.sha256}`);
+                process.exit(1);
+              }
+            '
+          done

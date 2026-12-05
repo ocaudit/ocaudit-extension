@@ -1,0 +1,22 @@
+OCAudit Security Scanner for OpenCart 1.5.x
+===========================================
+
+Requirements:
+- OpenCart 1.5.x (tested on 1.5.6.4)
+- PHP 7.1+ with curl enabled (zip required for Deep Source Scans)
+
+Installation:
+1. Upload the contents of the `upload/` folder into your OpenCart root directory
+   (no existing OpenCart core files are overwritten).
+   Note: if you renamed your `admin/` directory, upload `upload/system/` into your
+   OpenCart root and `upload/admin/` into your renamed admin folder.
+2. Log in to OpenCart Admin and go to Extensions -> Modules.
+3. Find "OCAudit Security Scanner" and click Install.
+4. Click Edit to open OCAudit and click "Start Scan".
+
+Uninstall:
+1. Go to Extensions -> Modules, find "OCAudit Security Scanner", and click Uninstall.
+2. Optionally remove the uploaded `ocaudit` files under `admin/` and `system/library/ocaudit/`.
+
+Website: https://opencartaudit.com
+Releases: https://github.com/ocaudit/ocaudit-extension/releases

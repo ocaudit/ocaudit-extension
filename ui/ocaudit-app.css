@@ -1,0 +1,1531 @@
+/* Scoped UI helpers extending OpenCart's native admin themes.
+ * Every rule MUST stay scoped under #ocaudit-root to avoid leaking into admin chrome:
+ * - Default (bs3): OpenCart 2.x & 3.0.x (Bootstrap 3 + FontAwesome 4)
+ * - data-ui-theme="bs5": OpenCart 4.x (Bootstrap 5 + FontAwesome 6)
+ * - data-ui-theme="oc15": OpenCart 1.5.x (Classic OpenCart Admin UI)
+ */
+
+#ocaudit-root .oca-top-panels {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Neutralize Bootstrap 3 clearfix pseudo-elements so flex items never wrap early */
+#ocaudit-root .oca-top-panels::before,
+#ocaudit-root .oca-top-panels::after {
+  display: none;
+  content: none;
+}
+
+#ocaudit-root .oca-top-panels > [class*="col-"] {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 991px) {
+  #ocaudit-root[data-ui-theme="bs3"] .oca-top-panels > [class*="col-"] {
+    width: 100%;
+  }
+}
+
+#ocaudit-root .oca-top-panels .panel {
+  flex: 1 1 auto;
+}
+
+#ocaudit-root .oca-btn-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#ocaudit-root .oca-banner-actions {
+  margin-left: 10px;
+}
+
+@media (max-width: 640px) {
+  #ocaudit-root .oca-banner-actions {
+    float: none !important;
+    margin: 8px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+#ocaudit-root .oca-license-meta {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: #666;
+}
+
+#ocaudit-root .oca-score-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+#ocaudit-root .oca-score-val {
+  min-width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 4px solid #ddd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+#ocaudit-root .oca-score-strong { border-color: #4cb64c; color: #3c763d; }
+#ocaudit-root .oca-score-warn { border-color: #f0ad4e; color: #8a6d3b; }
+#ocaudit-root .oca-score-risk { border-color: #e67e22; color: #a94442; }
+#ocaudit-root .oca-score-crit { border-color: #d9534f; color: #a94442; }
+
+#ocaudit-root .oca-labels-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+/* Plan Picker & Checkout Modal (native OpenCart admin cards + toggle) */
+#ocaudit-root .oca-plan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+#ocaudit-root .oca-plan-subtitle {
+  font-size: 12.5px;
+}
+
+#ocaudit-root .oca-billing-toggle {
+  flex-shrink: 0;
+}
+
+#ocaudit-root .oca-toggle-save {
+  margin-left: 4px;
+  font-size: 10px;
+  vertical-align: 1px;
+}
+
+#ocaudit-root .oca-billing-toggle .btn-primary .oca-toggle-save {
+  background-color: #fff;
+  color: #197bb0;
+}
+
+#ocaudit-root .oca-plan-grid {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+#ocaudit-root .oca-plan-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#ocaudit-root .oca-plan-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#ocaudit-root .oca-plan-grid--1 {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 720px) {
+  #ocaudit-root .oca-plan-grid--3,
+  #ocaudit-root .oca-plan-grid--2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+#ocaudit-root .oca-plan-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+#ocaudit-root .oca-plan-card:hover {
+  border-color: #9ecae6;
+}
+
+#ocaudit-root .oca-plan-card.is-selected {
+  border-color: #1e91cf;
+  box-shadow: 0 0 0 1px #1e91cf;
+}
+
+#ocaudit-root .oca-plan-card:focus-visible {
+  outline: 2px solid #1e91cf;
+  outline-offset: 2px;
+}
+
+#ocaudit-root .oca-plan-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 12px;
+  background: #f6f6f6;
+  border-bottom: 1px solid #e5e5e5;
+  border-radius: 2px 2px 0 0;
+}
+
+#ocaudit-root .oca-plan-card.is-selected .oca-plan-card-head {
+  background: #eef7fc;
+  border-bottom-color: #c5e2f2;
+}
+
+#ocaudit-root .oca-plan-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #222;
+  cursor: pointer;
+}
+
+#ocaudit-root .oca-plan-title input[type="radio"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+#ocaudit-root .oca-plan-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 12px;
+}
+
+#ocaudit-root .oca-plan-price {
+  line-height: 1.15;
+  margin-bottom: 4px;
+}
+
+#ocaudit-root .oca-plan-amount {
+  font-size: 24px;
+  font-weight: 700;
+  color: #222;
+  letter-spacing: -0.02em;
+}
+
+#ocaudit-root .oca-plan-unit {
+  font-size: 12.5px;
+  color: #666;
+}
+
+#ocaudit-root .oca-plan-price-sub {
+  font-size: 11.5px;
+  color: #666;
+  min-height: 17px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #eee;
+}
+
+#ocaudit-root .oca-plan-specs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+  color: #333;
+}
+
+#ocaudit-root .oca-plan-specs > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 6px;
+  line-height: 1.35;
+}
+
+#ocaudit-root .oca-plan-specs > li:last-child {
+  margin-bottom: 0;
+}
+
+#ocaudit-root .oca-plan-check {
+  color: #4cb64c;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+#ocaudit-root .oca-plan-checkout-box {
+  margin: 0;
+  padding: 12px 14px;
+  background: #fafafa;
+  border: 1px solid #e2e2e2;
+  border-radius: 3px;
+}
+
+#ocaudit-root .oca-plan-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#ocaudit-root .oca-plan-field {
+  margin-bottom: 0;
+}
+
+#ocaudit-root .oca-plan-field > label {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 600px) {
+  #ocaudit-root .oca-plan-fields {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+#ocaudit-root .oca-modal-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+#ocaudit-root .oca-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+#ocaudit-root .oca-modal-search-wrap {
+  width: 220px;
+  max-width: 100%;
+}
+
+#ocaudit-root .oca-picker-scroll {
+  max-height: 310px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background: #fff;
+}
+
+#ocaudit-root .oca-picker-scroll table {
+  margin-bottom: 0;
+  border: 0;
+}
+
+#ocaudit-root .oca-picker-table > thead > tr > th {
+  background: #f6f6f6;
+  border-top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+}
+
+#ocaudit-root .oca-picker-table > tbody > tr > td:first-child,
+#ocaudit-root .oca-picker-table > thead > tr > th:first-child {
+  border-left: 0;
+}
+
+#ocaudit-root .oca-picker-table > tbody > tr > td:last-child,
+#ocaudit-root .oca-picker-table > thead > tr > th:last-child {
+  border-right: 0;
+}
+
+#ocaudit-root .oca-picker-table > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+#ocaudit-root .oca-picker-scroll tbody tr {
+  cursor: pointer;
+}
+
+/* Consistent selected row highlight across bs3, bs5 (removed tr.info), and oc15 */
+#ocaudit-root .oca-picker-scroll tr.info > td {
+  background-color: #eef7fc;
+}
+
+/* Viewport-bounded modal layout: header & footer stay pinned while body scrolls */
+#ocaudit-root .oca-modal-wrap {
+  display: block;
+  opacity: 1;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 16px 12px;
+}
+
+#ocaudit-root .oca-modal-wrap .modal-dialog {
+  margin: 12px auto;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+
+#ocaudit-root .oca-modal-wrap .modal-content {
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#ocaudit-root .oca-modal-wrap #oca-checkout-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#ocaudit-root .oca-modal-wrap .modal-header,
+#ocaudit-root .oca-modal-wrap .modal-footer {
+  flex-shrink: 0;
+}
+
+#ocaudit-root .oca-modal-wrap .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#ocaudit-root .oca-modal-wrap .oca-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#ocaudit-root .oca-modal-wrap .oca-modal-footer::before,
+#ocaudit-root .oca-modal-wrap .oca-modal-footer::after {
+  display: none;
+  content: none;
+}
+
+#ocaudit-root .oca-modal-wrap .oca-modal-footer .btn + .btn {
+  margin-left: 0;
+}
+
+#ocaudit-root .oca-modal-wrap .oca-footer-left {
+  margin-right: auto;
+  text-align: left;
+}
+
+/* Markdown report body (native OpenCart light surface, strictly bounded width) */
+#ocaudit-root .oca-md {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.55;
+}
+
+#ocaudit-root .oca-md pre {
+  background: #f5f5f5;
+  color: #333;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.48;
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 8px 0;
+}
+
+#ocaudit-root .oca-md pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  white-space: pre;
+}
+
+#ocaudit-root .oca-md h4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #333;
+  margin: 14px 0 5px;
+}
+
+#ocaudit-root .oca-md h4:first-child {
+  margin-top: 0;
+}
+
+#ocaudit-root .oca-md p {
+  margin: 0 0 8px;
+}
+
+#ocaudit-root .oca-md ul,
+#ocaudit-root .oca-md ol {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+}
+
+#ocaudit-root .oca-md li {
+  margin: 3px 0;
+}
+
+/* Native OpenCart severity labels: distinct High (#e67e22) vs Medium (#f0ad4e) */
+#ocaudit-root .label-high {
+  background-color: #e67e22 !important;
+  color: #fff !important;
+}
+
+#ocaudit-root .label-medium {
+  background-color: #f0ad4e !important;
+  color: #fff !important;
+}
+
+/* =====================================================================
+ * Deep Source Scan — Native OpenCart Layout (Zero Table Overflow!)
+ * ===================================================================== */
+#ocaudit-root .oca-ds-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+#ocaudit-root .oca-ds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+#ocaudit-root .oca-ds-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #555;
+}
+
+#ocaudit-root .oca-ds-quota-bar {
+  display: inline-block;
+  width: 90px;
+  height: 6px;
+  background: #e5e5e5;
+  border-radius: 3px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+#ocaudit-root .oca-ds-quota-fill {
+  height: 100%;
+  background: #1e91cf;
+}
+
+#ocaudit-root .oca-ds-quota-fill.is-full {
+  background: #f0ad4e;
+}
+
+#ocaudit-root .oca-ds-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Live active scan steps inside native .alert-info */
+#ocaudit-root .oca-ds-progress {
+  height: 8px;
+  margin-bottom: 6px;
+}
+
+#ocaudit-root .oca-ds-progress .progress-bar {
+  background-color: #1e91cf;
+}
+
+#ocaudit-root .oca-ds-live-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+#ocaudit-root .oca-ds-step {
+  color: #5a6a72;
+}
+
+#ocaudit-root .oca-ds-step.is-done {
+  color: #2b6b2b;
+  font-weight: 600;
+}
+
+#ocaudit-root .oca-ds-step.is-active {
+  color: #126ca0;
+  font-weight: 700;
+}
+
+/* Clickable scan rows in native OpenCart table */
+#ocaudit-root .oca-ds-row-clickable {
+  cursor: pointer;
+}
+
+/* Report Inspector Workspace — 100% native OpenCart panels & list-group */
+#ocaudit-root .oca-report-grid {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 15px;
+  align-items: start;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 991px) {
+  #ocaudit-root .oca-report-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+#ocaudit-root .oca-finding-rail {
+  max-height: 740px;
+  overflow-y: auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+#ocaudit-root .oca-finding-rail .list-group-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  padding: 9px 12px;
+  border-color: #ddd;
+  color: #333;
+  background: #fff;
+}
+
+#ocaudit-root .oca-finding-rail .list-group-item:hover {
+  background: #f5f5f5;
+}
+
+#ocaudit-root .oca-finding-rail .list-group-item.active,
+#ocaudit-root .oca-finding-rail .list-group-item.active:hover,
+#ocaudit-root .oca-finding-rail .list-group-item.active:focus {
+  background-color: #eef7fc;
+  border-color: #ddd;
+  border-left: 3px solid #1e91cf;
+  padding-left: 10px;
+  color: #222;
+  z-index: 2;
+}
+
+#ocaudit-root .oca-rail-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  min-width: 0;
+}
+
+#ocaudit-root .oca-rail-cat {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #666;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocaudit-root .oca-rail-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Strictly bounded detail column — prevents pre/code from ever blowing out layout */
+#ocaudit-root .oca-detail-col {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#ocaudit-root .oca-detail-col .panel {
+  margin-bottom: 0;
+  overflow: hidden;
+}
+
+#ocaudit-root .oca-detail-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+#ocaudit-root .oca-detail-title {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #333;
+  word-break: break-word;
+}
+
+#ocaudit-root .oca-meta-table {
+  margin-bottom: 12px;
+  font-size: 12px;
+  table-layout: fixed;
+  width: 100%;
+}
+
+#ocaudit-root .oca-meta-table th {
+  width: 96px;
+  background: #f9f9f9;
+  color: #555;
+  font-weight: 600;
+}
+
+#ocaudit-root .oca-meta-table td {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+#ocaudit-root .oca-meta-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#ocaudit-root .oca-summary-well {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: #f9f9f9;
+  border: 1px solid #e3e3e3;
+  border-left: 3px solid #1e91cf;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Native light-surface PoC & Diff panels (fits OpenCart admin seamlessly) */
+#ocaudit-root .oca-code-panel {
+  margin-top: 14px;
+  margin-bottom: 0;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+#ocaudit-root .oca-code-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: #f6f6f6;
+  border-bottom: 1px solid #ddd;
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+}
+
+#ocaudit-root .oca-code-pre {
+  margin: 0;
+  padding: 10px 12px;
+  background: #fafafa;
+  color: #222;
+  border: 0;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 1.48;
+  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: pre;
+}
+
+#ocaudit-root .oca-diff-pre {
+  margin: 0;
+  padding: 6px 0;
+  background: #fff;
+  color: #333;
+  border: 0;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+#ocaudit-root .oca-diff-line {
+  display: block;
+  padding: 0 12px;
+  white-space: pre;
+  min-width: max-content;
+}
+
+#ocaudit-root .oca-diff-add {
+  background: #e6ffed;
+  color: #22863a;
+}
+
+#ocaudit-root .oca-diff-del {
+  background: #ffeef0;
+  color: #b31d28;
+}
+
+#ocaudit-root .oca-diff-hunk {
+  background: #f1f8ff;
+  color: #1e91cf;
+  font-weight: 600;
+}
+
+#ocaudit-root .oca-diff-meta {
+  background: #f6f6f6;
+  color: #666;
+}
+
+#ocaudit-root .oca-diff-ctx {
+  color: #333;
+}
+
+#ocaudit-root .oca-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 15px;
+  background: #f6f6f6;
+  border-top: 1px solid #ddd;
+}
+
+#ocaudit-root .oca-report-meta-well {
+  padding: 9px 12px;
+  margin-bottom: 14px;
+}
+
+/* Store-owner plain-English business explanation blocks (native OpenCart) */
+#ocaudit-root .oca-who-public {
+  color: #b92c28;
+}
+
+#ocaudit-root .oca-who-customer {
+  color: #c8640f;
+}
+
+#ocaudit-root .oca-who-admin {
+  color: #555;
+}
+
+#ocaudit-root .oca-biz-table {
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  width: 100%;
+  table-layout: fixed;
+}
+
+#ocaudit-root .oca-biz-table th {
+  width: 142px;
+  background: #f9f9f9;
+  color: #555;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+#ocaudit-root .oca-biz-table td {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+#ocaudit-root .oca-risk-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 1px 4px 1px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #444;
+  background: #f2f2f2;
+  border: 1px solid #d9d9d9;
+  border-radius: 3px;
+}
+
+#ocaudit-root .oca-biz-section {
+  margin-bottom: 14px;
+}
+
+#ocaudit-root .oca-biz-heading {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #333;
+}
+
+#ocaudit-root .oca-biz-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #333;
+}
+
+#ocaudit-root .oca-impact-list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+#ocaudit-root .oca-impact-list li {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #333;
+}
+
+/* Collapsible Technical Details section for developers */
+#ocaudit-root .oca-tech-box {
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #fff;
+}
+
+#ocaudit-root .oca-tech-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  background: #f6f6f6;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #333;
+}
+
+#ocaudit-root .oca-tech-toggle:hover {
+  background: #eeeeee;
+}
+
+#ocaudit-root .oca-tech-toggle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: #666;
+}
+
+#ocaudit-root .oca-tech-body {
+  padding: 12px;
+  border-top: 1px solid #ddd;
+  min-width: 0;
+}
+
+#ocaudit-root .oca-tech-subtitle {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #444;
+  word-break: break-word;
+}
+
+#ocaudit-root .oca-tab-spinner {
+  margin-right: 4px;
+  color: #1e91cf;
+}
+
+#ocaudit-root .oca-ds-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#ocaudit-root .oca-oc15-only {
+  display: none;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .oca-oc15-only {
+  display: inline;
+}
+
+/* Keyboard focus visibility across all themes */
+#ocaudit-root button:focus-visible,
+#ocaudit-root a:focus-visible,
+#ocaudit-root input:focus-visible {
+  outline: 2px solid #1e91cf;
+  outline-offset: 1px;
+}
+
+/* =====================================================================
+ * OpenCart 4.x (Bootstrap 5) compatibility layer — maps BS3 markup to
+ * native Bootstrap 5 cards, badges, buttons, tabs, and modals.
+ * ===================================================================== */
+#ocaudit-root[data-ui-theme="bs5"] .panel {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.125);
+  border-radius: 0.25rem;
+  margin-bottom: 16px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .panel-heading {
+  padding: 10px 15px;
+  background: #f6f6f6;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .panel-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: #333;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .panel-body {
+  padding: 15px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .label {
+  display: inline-block;
+  padding: 0.25em 0.55em;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+  border-radius: 0.25rem;
+  vertical-align: middle;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .label-default { background-color: #6c757d; }
+#ocaudit-root[data-ui-theme="bs5"] .label-primary { background-color: #1e91cf; }
+#ocaudit-root[data-ui-theme="bs5"] .label-success { background-color: #4cb64c; }
+#ocaudit-root[data-ui-theme="bs5"] .label-info { background-color: #5bc0de; }
+#ocaudit-root[data-ui-theme="bs5"] .label-warning { background-color: #f0ad4e; }
+#ocaudit-root[data-ui-theme="bs5"] .label-danger { background-color: #d9534f; }
+
+#ocaudit-root[data-ui-theme="bs5"] .badge {
+  display: inline-block;
+  padding: 0.2em 0.5em;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1e91cf;
+  margin-left: 4px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .btn-default {
+  color: #212529;
+  background-color: #fff;
+  border-color: #ced4da;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .btn-default:hover {
+  background-color: #f0f0f0;
+  border-color: #adb5bd;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .btn-xs,
+#ocaudit-root[data-ui-theme="bs5"] .btn-group-xs > .btn {
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-radius: 0.2rem;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .btn-info {
+  color: #fff;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .pull-left {
+  float: left;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .pull-right {
+  float: right;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .text-right {
+  text-align: right;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .input-sm {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .close {
+  float: right;
+  background: transparent;
+  border: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: #666;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .close[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .modal-header {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .nav-tabs {
+  margin-bottom: 15px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .nav-tabs > li > a {
+  display: block;
+  padding: 8px 14px;
+  text-decoration: none;
+  color: #495057;
+  border: 1px solid transparent;
+  border-top-left-radius: 0.25rem;
+  border-top-right-radius: 0.25rem;
+  margin-bottom: -1px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .nav-tabs > li.active > a {
+  color: #212529;
+  background-color: #fff;
+  border-color: #dee2e6 #dee2e6 #fff;
+  font-weight: 600;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .form-group {
+  margin-bottom: 12px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .form-group > label {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .input-group-btn {
+  display: flex;
+  gap: 4px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .table-condensed > tbody > tr > td,
+#ocaudit-root[data-ui-theme="bs5"] .table-condensed > thead > tr > th {
+  padding: 6px 8px;
+}
+
+#ocaudit-root[data-ui-theme="bs5"] .well {
+  padding: 12px 15px;
+  margin-bottom: 14px;
+  background-color: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 0.25rem;
+}
+
+/* =====================================================================
+ * OpenCart 1.5.x (Classic Admin UI) self-contained scoped layout
+ * ===================================================================== */
+#ocaudit-root[data-ui-theme="oc15"] {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #222;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] *,
+#ocaudit-root[data-ui-theme="oc15"] *::before,
+#ocaudit-root[data-ui-theme="oc15"] *::after {
+  box-sizing: border-box;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .fa {
+  display: none;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .row {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -8px;
+  margin-right: -8px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .row > [class*="col-"] {
+  padding-left: 8px;
+  padding-right: 8px;
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  #ocaudit-root[data-ui-theme="oc15"] .row > .col-md-7,
+  #ocaudit-root[data-ui-theme="oc15"] .row > .col-sm-7 { width: 58.333%; }
+  #ocaudit-root[data-ui-theme="oc15"] .row > .col-md-5,
+  #ocaudit-root[data-ui-theme="oc15"] .row > .col-sm-5 { width: 41.667%; }
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .panel {
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  margin-bottom: 14px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .panel-heading {
+  background: #efefef;
+  border-bottom: 1px solid #ccc;
+  padding: 8px 12px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .panel-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #333;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .panel-body {
+  padding: 12px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .btn {
+  display: inline-block;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  background: #f7f7f7;
+  color: #222;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .btn:hover { background: #eaeaea; }
+#ocaudit-root[data-ui-theme="oc15"] .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-primary { background: #1e91cf; border-color: #197bb0; color: #fff; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-primary:hover { background: #187ab0; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-info { background: #3b9cc9; border-color: #2f85ad; color: #fff; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-info:hover { background: #2f85ad; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-success { background: #4cb64c; border-color: #3d9a3d; color: #fff; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-success:hover { background: #419f41; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-warning { background: #f0ad4e; border-color: #eea236; color: #fff; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-warning:hover { background: #ec971f; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-danger { background: #d9534f; border-color: #c9302c; color: #fff; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-danger:hover { background: #c9302c; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-link { background: transparent; border-color: transparent; color: #1e91cf; padding: 2px 4px; font-weight: 400; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-link:hover { background: transparent; text-decoration: underline; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-sm,
+#ocaudit-root[data-ui-theme="oc15"] .btn-group-sm > .btn { padding: 4px 10px; font-size: 12px; }
+#ocaudit-root[data-ui-theme="oc15"] .btn-xs,
+#ocaudit-root[data-ui-theme="oc15"] .btn-group-xs > .btn { padding: 2px 7px; font-size: 11px; }
+
+#ocaudit-root[data-ui-theme="oc15"] .btn-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .label {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 3px;
+  background: #777;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .label-primary { background: #1e91cf; }
+#ocaudit-root[data-ui-theme="oc15"] .label-success { background: #4cb64c; }
+#ocaudit-root[data-ui-theme="oc15"] .label-info { background: #3b9cc9; }
+#ocaudit-root[data-ui-theme="oc15"] .label-warning { background: #f0ad4e; }
+#ocaudit-root[data-ui-theme="oc15"] .label-danger { background: #d9534f; }
+
+#ocaudit-root[data-ui-theme="oc15"] .badge {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f85ad;
+  margin-left: 4px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .alert {
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  margin-bottom: 12px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .alert-info { background: #eef7fb; border-color: #bce0f1; color: #1f5c78; }
+#ocaudit-root[data-ui-theme="oc15"] .alert-success { background: #eef9ee; border-color: #b7e2b7; color: #2b6b2b; }
+#ocaudit-root[data-ui-theme="oc15"] .alert-warning { background: #fff8e6; border-color: #f0d590; color: #7c5c12; }
+#ocaudit-root[data-ui-theme="oc15"] .alert-danger { background: #fdeeee; border-color: #ebbaba; color: #8c2626; }
+
+#ocaudit-root[data-ui-theme="oc15"] .clearfix::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .pull-left { float: left; }
+#ocaudit-root[data-ui-theme="oc15"] .pull-right { float: right; }
+#ocaudit-root[data-ui-theme="oc15"] .text-muted { color: #666; }
+#ocaudit-root[data-ui-theme="oc15"] .text-success { color: #2b7a2b; }
+#ocaudit-root[data-ui-theme="oc15"] .text-danger { color: #b92c28; }
+#ocaudit-root[data-ui-theme="oc15"] .text-right { text-align: right; }
+#ocaudit-root[data-ui-theme="oc15"] .text-center { text-align: center; }
+
+#ocaudit-root[data-ui-theme="oc15"] .nav-tabs {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-bottom: 1px solid #ccc;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .nav-tabs > li > a {
+  display: block;
+  padding: 7px 12px;
+  text-decoration: none;
+  color: #444;
+  border: 1px solid transparent;
+  border-radius: 3px 3px 0 0;
+  margin-bottom: -1px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .nav-tabs > li.active > a {
+  background: #fff;
+  color: #000;
+  font-weight: 700;
+  border-color: #ccc #ccc #fff;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .table th,
+#ocaudit-root[data-ui-theme="oc15"] .table td {
+  padding: 7px 9px;
+  border: 1px solid #ddd;
+  vertical-align: top;
+  text-align: left;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .table-condensed th,
+#ocaudit-root[data-ui-theme="oc15"] .table-condensed td {
+  padding: 5px 8px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .table-hover > tbody > tr:hover > td {
+  background-color: #f5f9fc;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .table th {
+  background: #f5f5f5;
+  font-weight: 700;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .table-responsive {
+  overflow-x: auto;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .form-group {
+  margin-bottom: 10px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .form-group > label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .form-control {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  background: #fff;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .form-control.input-sm {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .form-control[disabled] {
+  background: #f2f2f2;
+  cursor: not-allowed;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .input-group {
+  display: flex;
+  gap: 6px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .input-group-btn {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .progress {
+  height: 16px;
+  background: #e9e9e9;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .progress-bar {
+  height: 100%;
+  background: #1e91cf;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .well {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #f7f7f7;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .close {
+  float: right;
+  background: transparent;
+  border: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: #555;
+  cursor: pointer;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .close[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9999;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-dialog {
+  width: 100%;
+  max-width: 680px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-dialog.modal-lg {
+  max-width: 820px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-content {
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid #ddd;
+  background: #f4f4f4;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-header::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-body {
+  padding: 14px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .modal-footer {
+  padding: 10px 14px;
+  border-top: 1px solid #ddd;
+  text-align: right;
+  background: #fafafa;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] code {
+  background: #f2f2f2;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-family: monospace;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .list-group {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .list-group-item {
+  display: block;
+  border: 1px solid #ddd;
+  margin-bottom: -1px;
+  background: #fff;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .list-group-item:first-child {
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+}
+
+#ocaudit-root[data-ui-theme="oc15"] .list-group-item:last-child {
+  margin-bottom: 0;
+  border-bottom-left-radius: 3px;
+  border-bottom-right-radius: 3px;
+}

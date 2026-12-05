@@ -1,0 +1,8 @@
+{
+  "name": "OCAudit Security Scanner",
+  "description": "Read-only OpenCart security audit and optional Deep Extension Source Code Scanner for OpenCart 4.x.",
+  "code": "ocaudit",
+  "version": "1.0.0",
+  "author": "OCAudit",
+  "link": "https://opencartaudit.com"
+}

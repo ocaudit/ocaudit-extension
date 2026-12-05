@@ -1,0 +1,135 @@
+# OCAudit for OpenCart (1.5 / 2.3 / 3.0 / 4.x)
+
+Security scanner for OpenCart stores, built directly into your OpenCart admin panel.
+
+It checks your store settings, installed extensions, OCMODs, and VQMods for known vulnerabilities and misconfigurations — without modifying any OpenCart core files.
+
+**[Download Latest Release](https://github.com/ocaudit/ocaudit-extension/releases/latest)** · **[Changelog](./CHANGELOG.md)** · **[Website](https://opencartaudit.com)** · **[All Releases](https://github.com/ocaudit/ocaudit-extension/releases)**
+
+![OCAudit Dashboard inside OpenCart Admin](docs/screenshots/dashboard.png)
+
+---
+
+## Download for Your OpenCart Version
+
+Each GitHub Release includes a dedicated package built specifically for your OpenCart version:
+
+| OpenCart Version | Package to Download | How to Install |
+| --- | --- | --- |
+| **OpenCart 4.x** (`4.0.2+`, `4.1.x`) | `ocaudit.ocmod.zip` | **Extensions → Installer** → Upload & click **Install**, then **Extensions → Extensions → Modules → OCAudit Security Scanner → Install** |
+| **OpenCart 3.0.x** | `ocaudit-oc3.ocmod.zip` | **Extensions → Installer** → Upload, then **Extensions → Extensions → Modules → OCAudit Security Scanner → Install** |
+| **OpenCart 2.3.x** | `ocaudit-oc23.ocmod.zip` | **Extensions → Extension Installer** → Upload, then **Extensions → Extensions → Modules → OCAudit Security Scanner → Install** |
+| **OpenCart 1.5.x** (`1.5.6.x`) | `ocaudit-oc15.zip` | Extract `upload/` into your store root (if you renamed `admin/`, copy `upload/admin/` there), then **Extensions → Modules → OCAudit Security Scanner → Install** |
+
+**Requirements:** PHP `7.1` – `8.5` with `curl` enabled (`zip` required for Deep Source Scans). OpenCart 4.x itself requires PHP 8.0+.
+
+After installing:
+- On **OpenCart 2.3, 3.0, and 4.x**, open **OCAudit** from the left admin menu and click **Start Scan**.
+- On **OpenCart 1.5**, go to **Extensions → Modules → OCAudit Security Scanner → Edit** and click **Start Scan**.
+
+No OpenCart core files are modified on any version.
+
+---
+
+## What It Checks
+
+- **Store configuration & hardening:** Flags common risks like writable `config.php` files, default `/admin` paths, exposed `storage/` directories, weak session cookies, open debug/error output, and missing login protection.
+- **OpenCart core & extensions:** Identifies outdated OpenCart versions and known security issues in installed extensions, payment gateways, themes, and modifications, with plain instructions on how to fix each issue.
+- **Deep Source Code Scan (Trial / Pro / Agency):** Inspects the PHP code of your third-party extensions, OCMODs, and VQMods for SQL injection, arbitrary file upload, remote code execution, auth bypass, and hidden backdoors.
+
+![Deep Source Scan extension selector modal](docs/screenshots/deep-scan.png)
+
+---
+
+## Plans
+
+You can run a standard audit right away for free, or start a trial / upgrade directly inside OpenCart Admin. Plans and pricing load live from the OCAudit API (`GET /v1/plans`), so current tiers and allowances always show up in your admin panel without needing an extension update.
+
+| Feature | Free | 7-Day Free Trial | Pro | Agency |
+| --- | :---: | :---: | :---: | :---: |
+| Price | $0 | $0 (7 days, no card) | $19 / 30 days (Monthly)<br>$149 / year (Yearly) | $69 / 30 days (Monthly)<br>$549 / year (Yearly) |
+| Store & server configuration audit | Yes | Yes | Yes | Yes |
+| Low & Medium vulnerability findings | Yes | Yes | Yes | Yes |
+| High & Critical vulnerability details & fixes | — | Yes | Yes | Yes |
+| Deep Source Code Scans | — | 3 scans | 10 / month (Monthly)<br>15 / month (Yearly) | 60 / month (Monthly)<br>100 / month (Yearly) |
+| Stores included | 1 | 1 (once per domain) | Up to 3 (+ staging) | Up to 25 (+ staging) |
+
+Staging and localhost domains do not count toward your store limit.
+
+---
+
+## Privacy & Safety
+
+This module is open source so store owners and developers can review every line of code before installing it.
+
+- **No store data collected:** OCAudit never reads your orders, customers, products, or payment records.
+- **Credentials stay on your server:** Standard scans only send extension identifiers, file hashes, and anonymized store checks. Optional Deep Source Scans automatically exclude `config.php`, `admin/config.php`, `config.local.php`, `.env*`, `auth.json`, `credentials.json`, `*.sql`, `*.bak`, `.git/`, `vendor/`, `node_modules/`, logs, backups, binary media, symlinks pointing outside the store root, and OCAudit's own files ([core/ExtensionPackager.php](./core/ExtensionPackager.php)), and normalize custom renamed admin folder names to `admin/`.
+- **Temporary local archives are deleted immediately:** Packaged ZIP archives are written with `0600` permissions and deleted from your store's cache directory immediately after upload (with shutdown and stale-file cleanup). On the scanning service, raw uploaded archives and any stripped credentials/config files are deleted immediately after sanitization.
+- **Zero core edits:** Uninstalling the module removes it and its admin menu hook cleanly without leaving modified core files behind.
+
+---
+
+## Updating
+
+OCAudit checks for new releases for your specific OpenCart branch and displays a notice at the top of the page when an update is available (you can also check manually under **Diagnostics**).
+
+To update:
+
+1. Download the matching package from the update banner or the [latest GitHub Release](https://github.com/ocaudit/ocaudit-extension/releases/latest) (you can verify integrity with the `SHA256SUMS.txt` file attached to each release).
+2. Install it over the existing module:
+   - **OpenCart 4.x:** Upload `ocaudit.ocmod.zip` via **Extensions → Installer** and click **Install**.
+   - **OpenCart 3.0.x:** Upload `ocaudit-oc3.ocmod.zip` via **Extensions → Installer**.
+   - **OpenCart 2.3.x:** Upload `ocaudit-oc23.ocmod.zip` via **Extensions → Extension Installer**.
+   - **OpenCart 1.5.x:** Extract `upload/` from `ocaudit-oc15.zip` into your store root (or `upload/admin/` into your renamed admin folder).
+
+Your license key and settings are stored in OpenCart's settings table and kept automatically across updates.
+
+---
+
+## For Developers
+
+### Build & test from source
+
+```bash
+# Install UI build dependency (esbuild)
+npm ci
+
+# Run JS UI tests and PHP unit tests
+npm test
+npm run test:php
+
+# Bundle UI and build all 4 packages (OC 1.5, 2.3, 3.0, 4.x)
+npm run build
+
+# Or build a single target
+php build.php oc4
+```
+
+Archives are written to `dist/`:
+
+- `dist/ocaudit-oc15.zip`
+- `dist/ocaudit-oc23.ocmod.zip`
+- `dist/ocaudit-oc3.ocmod.zip`
+- `dist/ocaudit.ocmod.zip`
+
+### Project layout
+
+```text
+core/                 # Shared scanner, packager, API client, and AJAX dispatcher (PHP 7.1–8.5)
+ui/                   # Modular vanilla JS source (ui/src/) + bundled JS & theme-aware CSS (OC 1.5, BS3, BS5)
+adapters/
+  oc15/               # OpenCart 1.5.x adapter
+  oc23/               # OpenCart 2.3.x adapter
+  oc3/                # OpenCart 3.0.x adapter
+  oc4/                # OpenCart 4.x adapter (install.json + namespaced controller)
+test/                 # JS UI unit tests (node:test) & zero-dependency PHP 7.1–8.5 unit tests
+build.php             # Reproducible multi-version package builder
+```
+
+### Reporting a security issue
+
+Please do not open a public GitHub issue for security vulnerabilities. Email **security@opencartaudit.com** instead.
+
+### License
+
+[MIT](./LICENSE)
