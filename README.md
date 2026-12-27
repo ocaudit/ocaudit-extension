@@ -1,10 +1,10 @@
-# OCAudit for OpenCart (1.5 / 2.3 / 3.0 / 4.x)
+# OCAudit for OpenCart (1.5 / 2.3 / 3.0 / 4.1)
 
-Security scanner for OpenCart stores, built directly into your OpenCart admin panel.
+Open-source security scanner and extension auditor built directly into your OpenCart admin panel.
 
-It checks your store settings, installed extensions, OCMODs, and VQMods for known vulnerabilities and misconfigurations — without modifying any OpenCart core files.
+It checks store configuration, core integrity, installed extensions, OCMODs, VQMods, and database persistence indicators for known vulnerabilities and misconfigurations without modifying any OpenCart core files.
 
-**[Download Latest Release](https://github.com/ocaudit/ocaudit-extension/releases/latest)** · **[Changelog](./CHANGELOG.md)** · **[Website](https://opencartaudit.com)** · **[All Releases](https://github.com/ocaudit/ocaudit-extension/releases)**
+**[OpenCart Marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52590)** · **[Download Latest Release](https://github.com/ocaudit/ocaudit-extension/releases/latest)** · **[Free Web Scanner](https://opencartaudit.com/scanner/)** · **[Security Guides](https://opencartaudit.com/blog/)** · **[Changelog](./CHANGELOG.md)** · **[Website](https://opencartaudit.com/)**
 
 ![OCAudit Dashboard inside OpenCart Admin](docs/screenshots/dashboard.png)
 
@@ -12,7 +12,7 @@ It checks your store settings, installed extensions, OCMODs, and VQMods for know
 
 ## Download for Your OpenCart Version
 
-Each GitHub Release includes a dedicated package built specifically for your OpenCart version:
+You can download OCAudit directly from the **[official OpenCart Marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52590)** or from **[GitHub Releases](https://github.com/ocaudit/ocaudit-extension/releases/latest)**. Both ship the exact same open-source packages (verifiable with `SHA256SUMS.txt`):
 
 | OpenCart Version | Package to Download | How to Install |
 | --- | --- | --- |
@@ -33,9 +33,12 @@ No OpenCart core files are modified on any version.
 
 ## What It Checks
 
-- **Store configuration & hardening:** Flags common risks like writable `config.php` files, default `/admin` paths, exposed `storage/` directories, weak session cookies, open debug/error output, and missing login protection.
-- **OpenCart core & extensions:** Identifies outdated OpenCart versions and known security issues in installed extensions, payment gateways, themes, and modifications, with plain instructions on how to fix each issue.
-- **Deep Source Code Scan (Trial / Pro / Agency):** Inspects the PHP code of your third-party extensions, OCMODs, and VQMods for SQL injection, arbitrary file upload, remote code execution, auth bypass, and hidden backdoors.
+- **Store configuration & hardening:** Flags common risks such as writable `config.php` files, default `/admin` paths, exposed `storage/` directories inside webroot, weak `OCSESSID`/`PHPSESSID` cookie flags, open debug/error output (`error_display`), and missing login protection.
+- **Malware & database persistence indicators:** Checks for suspicious PHP files in writable upload/media directories, dangerous `.htaccess` or `.user.ini` overrides, and database-level template or script injection indicators (`oc_theme`, OCMODs, and VQMods).
+- **OpenCart core & extensions:** Identifies outdated OpenCart versions and known security advisories in installed extensions, payment gateways, themes, and modifications, with concrete remediation steps.
+- **Deep Source Code Scan (Trial / Pro / Agency):** Inspects the PHP and template code of your third-party extensions, OCMODs, and VQMods in an isolated scanning environment for SQL injection, arbitrary file upload, remote code execution, Twig SSTI, auth bypass, and hidden backdoors.
+
+Want a quick external check before installing anything? Run the **[free external OpenCart web scanner](https://opencartaudit.com/scanner/)** to check exposed paths, security headers, and public artifacts on any store URL.
 
 ![Deep Source Scan extension selector modal](docs/screenshots/deep-scan.png)
 
@@ -126,10 +129,20 @@ test/                 # JS UI unit tests (node:test) & zero-dependency PHP 7.1�
 build.php             # Reproducible multi-version package builder
 ```
 
-### Reporting a security issue
+## OpenCart Security Guides
 
-Please do not open a public GitHub issue for security vulnerabilities. Email **security@opencartaudit.com** instead.
+Technical runbooks verified directly against upstream OpenCart `1.5.6.4` through `4.1.0.4` source code:
 
-### License
+- **[Hacked OpenCart Recovery Guide: Containment to Cleanup (1.5-4.1)](https://opencartaudit.com/blog/hacked-opencart-incident-response-and-malware-removal/)** - Six-phase incident response runbook covering edge containment, Linux `ctime` webshell triage, upstream GitHub core diffing, auditing all 11 OpenCart database persistence tables (`oc_startup`, `oc_cron`, `oc_event`, `oc_modification`, `oc_theme`, `oc_setting`, `oc_module`, `oc_user`, `oc_user_authorize`, `oc_api`, `oc_api_ip`), compiled cache/session purging, and safe credential rotation.
+- **[OpenCart Security Hardening Checklist for Versions 1.5 to 4.1](https://opencartaudit.com/blog/opencart-security-hardening-checklist/)** - Production hardening commands for `config.php` `0444` locks, `DIR_STORAGE` relocation, Nginx and Apache upload-execution blocks, cookie flags, native 2FA, login rate limiting, and MySQL least privilege.
+- **[OpenCart `oc_theme` Checkout Skimmers & Twig SSTI Forensics](https://opencartaudit.com/blog/opencart-oc-theme-checkout-skimmers-and-twig-ssti/)** - Deep dive into database-resident checkout skimmers and Twig Server-Side Template Injection inside `oc_theme` across OpenCart 2.3, 3.x, and 4.x.
+
+---
+
+## Reporting a Security Issue
+
+Please do not open a public GitHub issue for security vulnerabilities. Follow our **[Security Policy](./SECURITY.md)** and email **security@opencartaudit.com** instead.
+
+## License
 
 [MIT](./LICENSE)
