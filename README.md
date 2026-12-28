@@ -48,13 +48,13 @@ Want a quick external check before installing anything? Run the **[free external
 
 You can run a standard audit right away for free, or start a trial / upgrade directly inside OpenCart Admin. Plans and pricing load live from the OCAudit API (`GET /v1/plans`), so current tiers and allowances always show up in your admin panel without needing an extension update.
 
-| Feature | Free | 7-Day Free Trial | Pro | Agency |
+| Feature | Free | 7-Day Free Trial | Pro (1-Year License) | Agency (1-Year License) |
 | --- | :---: | :---: | :---: | :---: |
-| Price | $0 | $0 (7 days, no card) | $19 / 30 days (Monthly)<br>$149 / year (Yearly) | $69 / 30 days (Monthly)<br>$549 / year (Yearly) |
+| Price | $0 | $0 (7 days, no card) | $49 / year<br>(one-time, no auto-renewal) | $199 / year<br>(one-time, no auto-renewal) |
 | Store & server configuration audit | Yes | Yes | Yes | Yes |
 | Low & Medium vulnerability findings | Yes | Yes | Yes | Yes |
 | High & Critical vulnerability details & fixes | — | Yes | Yes | Yes |
-| Deep Source Code Scans | — | 3 scans | 10 / month (Monthly)<br>15 / month (Yearly) | 60 / month (Monthly)<br>100 / month (Yearly) |
+| Deep Source Code Scans | — | 3 scans | 10 / month | 60 / month |
 | Stores included | 1 | 1 (once per domain) | Up to 3 (+ staging) | Up to 25 (+ staging) |
 
 Staging and localhost domains do not count toward your store limit.
