@@ -1,18 +1,16 @@
-# OCAudit for OpenCart (1.5 / 2.3 / 3.0 / 4.1)
+# OCAudit for OpenCart 1.5.6, 2.3, 3.0 and 4.x
 
-Open-source security scanner and extension auditor built directly into your OpenCart admin panel.
+**[Download the free extension](https://opencartaudit.com/#download)** · **[OpenCart Marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52590)** · [Release files and checksums](https://github.com/ocaudit/ocaudit-extension/releases/latest)
 
-It checks store configuration, core integrity, installed extensions, OCMODs, VQMods, and database persistence indicators for known vulnerabilities and misconfigurations without modifying any OpenCart core files.
+After a store migration, can PHP still write to your configuration files? Is storage outside the public web root? OCAudit checks these settings and lists installed extensions, OCMODs and VQMods inside OpenCart Admin.
 
-**[OpenCart Marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52590)** · **[Download Latest Release](https://github.com/ocaudit/ocaudit-extension/releases/latest)** · **[Free Web Scanner](https://opencartaudit.com/scanner/)** · **[Security Guides](https://opencartaudit.com/blog/)** · **[Changelog](./CHANGELOG.md)** · **[Website](https://opencartaudit.com/)**
+The MIT-licensed extension runs a **free standard audit** on one store without an OCAudit account, payment card or core file edits. The standard audit sends store and configuration metadata, extension identifiers and file hashes to the OCAudit API for evaluation.
 
-![OCAudit Dashboard inside OpenCart Admin](docs/screenshots/dashboard.png)
-
----
+An optional **7-day trial** includes 3 Deep Source Code Scans. Activate it with an email address. No card is required. Starting a Deep Source Code Scan uploads the selected extension code for remote analysis. Only submit code you have permission to share.
 
 ## Download for Your OpenCart Version
 
-You can download OCAudit directly from the **[official OpenCart Marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52590)** or from **[GitHub Releases](https://github.com/ocaudit/ocaudit-extension/releases/latest)**. Both ship the exact same open-source packages (verifiable with `SHA256SUMS.txt`):
+Choose the packaged ZIP below. GitHub’s automatic **Source code** archives are for development.
 
 | OpenCart Version | Package to Download | How to Install |
 | --- | --- | --- |
@@ -27,7 +25,9 @@ After installing:
 - On **OpenCart 2.3, 3.0, and 4.x**, open **OCAudit** from the left admin menu and click **Start Scan**.
 - On **OpenCart 1.5**, go to **Extensions → Modules → OCAudit Security Scanner → Edit** and click **Start Scan**.
 
-No OpenCart core files are modified on any version.
+No OpenCart core files are modified on any version. See the [changelog](./CHANGELOG.md) for release notes.
+
+![OCAudit dashboard in OpenCart Admin showing an example report on the Pro plan](docs/screenshots/dashboard.png)
 
 ---
 
@@ -65,8 +65,8 @@ Staging and localhost domains do not count toward your store limit.
 
 This module is open source so store owners and developers can review every line of code before installing it.
 
-- **No store data collected:** OCAudit never reads your orders, customers, products, or payment records.
-- **Credentials stay on your server:** Standard scans only send extension identifiers, file hashes, and anonymized store checks. Optional Deep Source Scans automatically exclude `config.php`, `admin/config.php`, `config.local.php`, `.env*`, `auth.json`, `credentials.json`, `*.sql`, `*.bak`, `.git/`, `vendor/`, `node_modules/`, logs, backups, binary media, symlinks pointing outside the store root, and OCAudit's own files ([core/ExtensionPackager.php](./core/ExtensionPackager.php)), and normalize custom renamed admin folder names to `admin/`.
+- **Customer and order records:** OCAudit never reads your orders, customers, products, or payment records.
+- **Credentials stay on your server:** The standard scan sends store metadata, extension identifiers, file hashes and configuration checks to the OCAudit API. Optional Deep Source Scans automatically exclude `config.php`, `admin/config.php`, `config.local.php`, `.env*`, `auth.json`, `credentials.json`, `*.sql`, `*.bak`, `.git/`, `vendor/`, `node_modules/`, logs, backups, binary media, symlinks pointing outside the store root, and OCAudit's own files ([core/ExtensionPackager.php](./core/ExtensionPackager.php)), and normalize custom renamed admin folder names to `admin/`.
 - **Temporary local archives are deleted immediately:** Packaged ZIP archives are written with `0600` permissions and deleted from your store's cache directory immediately after upload (with shutdown and stale-file cleanup). On the scanning service, raw uploaded archives and any stripped credentials/config files are deleted immediately after sanitization.
 - **Zero core edits:** Uninstalling the module removes it and its admin menu hook cleanly without leaving modified core files behind.
 
