@@ -4,7 +4,7 @@
 
 After a store migration, can PHP still write to your configuration files? Is storage outside the public web root? OCAudit checks these settings and lists installed extensions, OCMODs and VQMods inside OpenCart Admin.
 
-The MIT-licensed extension runs a **free standard audit** on one store without an OCAudit account, payment card or core file edits. The standard audit sends store and configuration metadata, extension identifiers and file hashes to the OCAudit API for evaluation.
+The MIT-licensed extension runs a **free standard audit** on one store without an OCAudit account, payment card or core file edits. The standard audit sends your store domain, OpenCart/PHP versions, security configuration metadata, extension identifiers and file hashes to the OCAudit API for evaluation.
 
 An optional **7-day trial** includes 3 Deep Source Code Scans and all Critical & High vulnerability fixes. Activate it in 1 click directly inside OpenCart Admin without an email address or payment card. Starting a Deep Source Code Scan uploads the selected extension code for remote analysis. Only submit code you have permission to share.
 
@@ -65,8 +65,8 @@ Staging and localhost domains do not count toward your store limit.
 
 This module is open source so store owners and developers can review every line of code before installing it.
 
-- **Customer and order records:** OCAudit never reads your orders, customers, products, or payment records.
-- **Credentials stay on your server:** The standard scan sends store metadata, extension identifiers, file hashes and configuration checks to the OCAudit API. Optional Deep Source Scans automatically exclude `config.php`, `admin/config.php`, `config.local.php`, `.env*`, `auth.json`, `credentials.json`, `*.sql`, `*.bak`, `.git/`, `vendor/`, `node_modules/`, logs, backups, binary media, symlinks pointing outside the store root, and OCAudit's own files ([core/ExtensionPackager.php](./core/ExtensionPackager.php)), and normalize custom renamed admin folder names to `admin/`.
+- **Personal customer and order records:** OCAudit never reads or transmits personal customer details, emails, IP addresses, password hashes, orders, products, or payment records. During a standard audit, it runs local aggregate `COUNT` queries on `oc_customer` (counting legacy 32-character MD5 password hashes) and `oc_customer_login` (counting recent failed login volume) and sends only integer totals.
+- **Credentials stay on your server:** The standard scan sends your store domain, OpenCart/PHP versions, extension identifiers, file hashes and configuration checks to the OCAudit API. Optional Deep Source Scans preview the exact files before upload, exclude `config.php`, `admin/config.php`, `config.local.php`, `.env*`, `auth.json`, `credentials.json`, key/service-account JSONs (`*-key.json`, `*adminsdk*.json`, `*firebase*.json`, `*oauth*.json`), PEM private keys, `*.sql`, `*.bak`, `.git/`, `vendor/`, `node_modules/`, logs, backups, binary media, symlinks pointing outside the store root, and OCAudit's own exact installation files ([core/ExtensionPackager.php](./core/ExtensionPackager.php)), redact detected hardcoded API keys and secrets in-place before packaging, and normalize custom renamed admin folder names to `admin/`.
 - **Temporary local archives are deleted immediately:** Packaged ZIP archives are written with `0600` permissions and deleted from your store's cache directory immediately after upload (with shutdown and stale-file cleanup). On the scanning service, raw uploaded archives and any stripped credentials/config files are deleted immediately after sanitization.
 - **Zero core edits:** Uninstalling the module removes it and its admin menu hook cleanly without leaving modified core files behind.
 

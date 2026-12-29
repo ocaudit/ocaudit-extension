@@ -159,4 +159,32 @@ return static function (TestRunner $t, string $extensionRoot): void {
             $ws->cleanup();
         }
     });
+
+    $t->test('exact self-exclusion skips genuine OCAudit files while keeping rogue files with ocaudit in their name', function (TestRunner $t): void {
+        $ws = new TempWorkspace('oca_man_self_');
+        try {
+            // Genuine OCAudit files (excluded)
+            $ws->writeFile('admin/controller/extension/module/ocaudit.php', '<?php // genuine controller');
+            $ws->writeFile('extension/ocaudit/install.json', '{"code":"ocaudit"}');
+            $ws->writeFile('extension/ocaudit/admin/controller/module/ocaudit.php', '<?php // genuine oc4 controller');
+
+            // Rogue files containing "ocaudit" in path/name (MUST NOT be excluded)
+            $ws->writeFile('admin/controller/extension/module/ocaudit_helper.php', '<?php // suspicious helper');
+            $ws->writeFile('extension/ocaudit/admin/controller/module/backdoor.php', '<?php // suspicious file inside ocaudit dir');
+
+            $ctx = TestHelper::makeContext($ws, '4.1.0.4');
+            $manifest = (new ExtensionManifestCollector($ctx))->collect([], []);
+            $paths = array_map(static function (array $f): string {
+                return (string) $f['path'];
+            }, $manifest['files']);
+
+            $t->assertFalse(in_array('admin/controller/extension/module/ocaudit.php', $paths, true), 'Genuine OC 3 controller must be excluded');
+            $t->assertFalse(in_array('extension/ocaudit/install.json', $paths, true), 'Genuine OC 4 install.json must be excluded');
+            $t->assertFalse(in_array('extension/ocaudit/admin/controller/module/ocaudit.php', $paths, true), 'Genuine OC 4 controller must be excluded');
+            $t->assertTrue(in_array('admin/controller/extension/module/ocaudit_helper.php', $paths, true), 'Rogue ocaudit_helper.php must NOT be excluded');
+            $t->assertTrue(in_array('extension/ocaudit/admin/controller/module/backdoor.php', $paths, true), 'Rogue backdoor inside extension/ocaudit/ must NOT be excluded');
+        } finally {
+            $ws->cleanup();
+        }
+    });
 };

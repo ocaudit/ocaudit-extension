@@ -262,4 +262,100 @@ return static function (TestRunner $t, string $extensionRoot): void {
             $ws->cleanup();
         }
     });
+
+    $t->test('Deep Scan blocks key/service-account JSONs, skips PEM/service-account content, redacts hardcoded secrets in-place, and exposes files_preview', function (TestRunner $t): void {
+        $ws = new TempWorkspace('oca_pkg_redact_');
+        $db = new MockDb([
+            'oc_extension' => ['extension_id', 'type', 'code'],
+        ]);
+        $db->onMatch('/FROM\s+`?oc_extension`?/i', [
+            ['type' => 'module', 'code' => 'acme'],
+            ['type' => 'module', 'code' => 'ocaudit_helper'],
+        ]);
+
+        // Reproduces Issue #1 Finding 2 & Finding 3
+        $ws->writeFile('admin/controller/extension/module/acme.php', "<?php\nclass Acme {}\n");
+        $ws->writeFile('admin/controller/extension/module/ocaudit_helper.php', "<?php\nclass OcauditHelper {}\n");
+        $ws->writeFile('system/library/acme/google-key.json', '{"type":"service_account"}');
+        $ws->writeFile('system/library/acme/firebase-adminsdk.json', '{"project_id":"demo"}');
+        // Service-account JSON disguised under an innocent filename
+        $ws->writeFile('system/library/acme/metadata.json', '{"type":"service_account","client_email":"bot@demo.iam.gserviceaccount.com","private_key":"secret-pem-body"}');
+        // PEM private key inside a PHP file
+        $ws->writeFile('system/library/acme/cert_store.php', "<?php\n\$k = \"-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADAN\\n-----END PRIVATE KEY-----\";\n");
+        // PHP config files containing hardcoded secrets (should stay auditable, preserve line count, and redact secret literals!)
+        $fakeStripe = 'sk_' . 'live_' . '51AbCdEfGhIjKlMnOpQrStUvWxYz';
+        $fakeAws = 'AKIA' . 'IOSFODNN7EXAMPLE';
+        $settingsCode = "<?php\n"
+            . "define('ACME_API_SECRET', 'super_live_secret_value_998877');\n"
+            . "\$api_key = '" . $fakeStripe . "';\n"
+            . "\$aws = '" . $fakeAws . "';\n"
+            . "\$cfg = [\n"
+            . "    'client_secret' => 'my_prod_oauth_secret_123456',\n"
+            . "    'config_key' => 'payment_stripe_api_key',\n"
+            . "    'dsn' => 'https://apiuser:TopSecretPass99@api.example.com/v1',\n"
+            . "];\n";
+        $ws->writeFile('system/library/acme/settings.php', $settingsCode);
+        $ws->writeFile('system/library/acme/api_config.php', "<?php\nclass Cfg { public const WEBHOOK_SECRET = 'whsec_prod_secret_9876543210'; }\ndefine('API_TOKEN', 'tok_prod_849302948571');\n\$paypal_password = 'PaypalProdPass99!';\n\$_['entry_password'] = 'Enter your store password';\n");
+        $ws->writeFile('system/library/acme/constants.php', "<?php\ndefine('SMTP_PASSWORD', 'MySmtpSecretPass42!');\n");
+        $ws->writeFile('system/library/acme/key.json', '{"secret":"raw-key"}');
+
+        $ctx = TestHelper::makeContext($ws, '3.0.4.0', $db);
+        $packager = new ExtensionPackager($ctx);
+
+        $listed = $packager->listPackableTargets();
+        $byId = [];
+        foreach ($listed['items'] as $item) {
+            $byId[$item['id']] = $item;
+        }
+
+        // Finding 3: ocaudit_helper must NOT be skipped by substring self-exclusion
+        $t->assertArrayHasKey('ext:module:ocaudit_helper', $byId, 'ocaudit_helper must remain discoverable for Deep Scan');
+        $t->assertArrayHasKey('ext:module:acme', $byId, 'acme must be discoverable');
+        $t->assertTrue(is_array($byId['ext:module:acme']['files_preview']), 'Target must include files_preview list');
+        $t->assertTrue(in_array('system/library/acme/settings.php', $byId['ext:module:acme']['files_preview'], true), 'files_preview must show canonical relative paths');
+
+        $pkg = $packager->packageToTempZip('selected', ['ext:module:acme', 'ext:module:ocaudit_helper']);
+        try {
+            $zip = new \ZipArchive();
+            $t->assertSame(true, $zip->open($pkg['zip_path']), 'ZIP must open cleanly');
+            $names = [];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $names[] = (string) $zip->getNameIndex($i);
+            }
+            $joined = implode("\n", $names);
+
+            // Key JSONs & PEM/service-account blobs must NOT enter the ZIP at all
+            $t->assertNotContains('google-key.json', $joined, 'google-key.json must be excluded by filename');
+            $t->assertNotContains('firebase-adminsdk.json', $joined, 'firebase-adminsdk.json must be excluded by filename');
+            $t->assertNotContains('key.json', $joined, 'bare key.json must be excluded by filename');
+            $t->assertNotContains('metadata.json', $joined, 'Service-account JSON under arbitrary name must be skipped by content inspection');
+            $t->assertNotContains('cert_store.php', $joined, 'File containing PEM private key block must be skipped by content inspection');
+            $t->assertContains('upload/admin/controller/extension/module/ocaudit_helper.php', $joined, 'ocaudit_helper.php must be packaged');
+
+            // settings.php, api_config.php, constants.php stay auditable with secrets redacted and exact line counts preserved
+            $packagedSettings = (string) $zip->getFromName('upload/system/library/acme/settings.php');
+            $t->assertNotContains('super_live_secret_value_998877', $packagedSettings, 'define API secret must be redacted');
+            $t->assertNotContains($fakeStripe, $packagedSettings, 'Stripe live key must be redacted');
+            $t->assertNotContains($fakeAws, $packagedSettings, 'AWS access key must be redacted');
+            $t->assertNotContains('my_prod_oauth_secret_123456', $packagedSettings, 'client_secret literal must be redacted');
+            $t->assertNotContains('TopSecretPass99', $packagedSettings, 'URL basic-auth password must be redacted');
+            $t->assertContains('[REDACTED_BY_OCAUDIT]', $packagedSettings, 'Redacted placeholder must be inserted');
+            $t->assertContains('payment_stripe_api_key', $packagedSettings, 'Benign OpenCart config key names must be preserved');
+            $t->assertSame(substr_count($settingsCode, "\n"), substr_count($packagedSettings, "\n"), 'Line count must be preserved after redaction');
+
+            $packagedApiCfg = (string) $zip->getFromName('upload/system/library/acme/api_config.php');
+            $t->assertNotContains('whsec_prod_secret_9876543210', $packagedApiCfg, 'public const WEBHOOK_SECRET must be redacted');
+            $t->assertNotContains('tok_prod_849302948571', $packagedApiCfg, 'API_TOKEN must be redacted');
+            $t->assertNotContains('PaypalProdPass99!', $packagedApiCfg, 'paypal_password must be redacted');
+            $t->assertContains('Enter your store password', $packagedApiCfg, 'OpenCart language entry_password label must be preserved');
+
+            $packagedConst = (string) $zip->getFromName('upload/system/library/acme/constants.php');
+            $t->assertNotContains('MySmtpSecretPass42!', $packagedConst, 'SMTP_PASSWORD must be redacted');
+
+            $zip->close();
+        } finally {
+            ExtensionPackager::cleanupTempZip($pkg['zip_path']);
+            $ws->cleanup();
+        }
+    });
 };

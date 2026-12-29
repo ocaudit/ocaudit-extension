@@ -13,6 +13,7 @@ import {
 import {
   esc,
   safeUrl,
+  safeReleaseUrl,
   safeInt,
   formatDate,
   formatShortDate,
@@ -37,9 +38,10 @@ function renderLockedBanner() {
     ? (/^start\b/i.test(String(trial.name || '')) ? String(trial.name) : 'Start ' + String(trial.name || '7-Day Free Trial'))
     : '';
 
+  const readOnly = state.canModify === false;
   return (
     '<div class="alert alert-warning clearfix" role="status">' +
-      (trial || defaultPaid
+      (!readOnly && (trial || defaultPaid)
         ? '<div class="pull-right oca-banner-actions">' +
             (trial
               ? '<button type="button" class="btn btn-success btn-xs" data-start-instant-trial="1" ' + (state.startingTrial ? 'disabled' : '') + '>' +
@@ -168,8 +170,8 @@ export function renderUpdateBanner() {
   if (!u || !u.ok || !u.update_available || !u.latest_version) return '';
   if (state.updateDismissedVersion === u.latest_version) return '';
 
-  const notesUrl = safeUrl(u.release_notes_url);
-  const dlUrl = safeUrl(u.download_url);
+  const notesUrl = safeReleaseUrl(u.release_notes_url);
+  const dlUrl = safeReleaseUrl(u.download_url);
 
   return (
     '<div class="alert alert-info clearfix" style="margin-bottom:15px;" role="status">' +
@@ -247,7 +249,7 @@ export function renderDiagnostics() {
         '<tr><th>PHP Version</th><td>' + esc(cfg.phpVersion) + '</td></tr>' +
         '<tr><th>OCAudit Version</th><td>' +
           'v' + esc(cfg.pluginVersion) + versionStatus +
-          ' <button type="button" id="oca-check-updates" class="btn btn-default btn-xs" style="margin-left:8px;" ' + (state.checkingUpdates ? 'disabled' : '') + '>' +
+          ' <button type="button" id="oca-check-updates" class="btn btn-default btn-xs" style="margin-left:8px;" ' + (state.checkingUpdates || state.canModify === false ? 'disabled' : '') + '>' +
             '<i class="fa fa-refresh' + (state.checkingUpdates ? ' fa-spin' : '') + '" aria-hidden="true"></i> Check for updates' +
           '</button>' +
         '</td></tr>' +

@@ -21,7 +21,7 @@ return static function (TestRunner $t, string $extensionRoot): void {
             $engine = new AuditEngine($ctx, $api);
             $dispatcher = new AjaxDispatcher($ctx, $api, $engine, 'module_ocaudit_');
 
-            foreach (['check_order', 'check_updates'] as $action) {
+            foreach (['check_order', 'check_updates', 'scan_step'] as $action) {
                 $getRes = $dispatcher->handle($action, 'GET', [], [], true);
                 $t->assertSame(403, $getRes['status'], $action . ' must return 403 on GET');
                 $t->assertFalse($getRes['payload']['ok']);
@@ -30,6 +30,14 @@ return static function (TestRunner $t, string $extensionRoot): void {
                 $noPermRes = $dispatcher->handle($action, 'POST', [], [], false);
                 $t->assertSame(403, $noPermRes['status'], $action . ' must return 403 without modify permission');
                 $t->assertFalse($noPermRes['payload']['ok']);
+            }
+
+            // Read-only staff (canModify=false) must also be blocked from Deep Source Scan targets, list, and PoC reports
+            foreach (['source_scan_targets', 'list_source_scans', 'get_source_scan'] as $action) {
+                $noPerm = $dispatcher->handle($action, 'GET', ['scan_id' => '11111111-2222-4333-8444-555555555555'], [], false);
+                $t->assertSame(403, $noPerm['status'], $action . ' must return 403 without modify permission');
+                $t->assertFalse($noPerm['payload']['ok']);
+                $t->assertSame('FORBIDDEN', $noPerm['payload']['error']);
             }
         } finally {
             $ws->cleanup();

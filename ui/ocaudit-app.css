@@ -366,6 +366,39 @@
   background-color: #eef7fc;
 }
 
+#ocaudit-root .oca-files-preview {
+  margin-top: 10px;
+  border: 1px solid #e2e2e2;
+  border-radius: 3px;
+  background: #fafafa;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+#ocaudit-root .oca-files-preview > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #333;
+}
+
+#ocaudit-root .oca-files-preview-note {
+  margin: 6px 0;
+  font-size: 11.5px;
+}
+
+#ocaudit-root .oca-files-preview-list {
+  margin: 4px 0 2px;
+  padding-left: 18px;
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 11.5px;
+}
+
+#ocaudit-root .oca-files-preview-list li {
+  margin: 2px 0;
+  word-break: break-all;
+}
+
 /* Viewport-bounded modal layout: header & footer stay pinned while body scrolls */
 #ocaudit-root .oca-modal-wrap {
   display: block;

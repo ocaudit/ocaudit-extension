@@ -41,6 +41,64 @@ return static function (TestRunner $t, string $extensionRoot): void {
         }
     });
 
+    $t->test('isTrustedReleaseUrl requires HTTPS and restricts update URLs to GitHub repo or opencartaudit.com', function (TestRunner $t): void {
+        $allowed = [
+            'https://github.com/ocaudit/ocaudit-extension/releases/tag/v1.0.2',
+            'https://github.com/ocaudit/ocaudit-extension/releases/download/v1.0.2/ocaudit.ocmod.zip',
+            'https://github.com/ocaudit/ocaudit-extension/releases/latest',
+            'https://opencartaudit.com/#download',
+            'https://www.opencartaudit.com/releases',
+            'https://extension.opencartaudit.com/v1/releases/latest',
+        ];
+        foreach ($allowed as $url) {
+            $t->assertTrue(ApiClient::isTrustedReleaseUrl($url), 'Expected trusted release URL to pass: ' . $url);
+        }
+
+        $rejected = [
+            null,
+            '',
+            'http://github.com/ocaudit/ocaudit-extension/releases/latest',
+            'http://opencartaudit.com/download.zip',
+            'https://github.com/evil/ocaudit-extension/releases/download/v1.0.2/evil.zip',
+            'https://github.com/ocaudit/ocaudit-extension-fake/releases/latest',
+            'https://github.com/ocaudit/ocaudit-extension/../../evil/repo',
+            'https://github.com/ocaudit/ocaudit-extension/%2e%2e/%2e%2e/evil/repo',
+            'https://evil.example/ocaudit.ocmod.zip',
+            'https://opencartaudit.com.evil.example/ocaudit.ocmod.zip',
+            'https://github.com:8443/ocaudit/ocaudit-extension/releases/latest',
+            'javascript:alert(1)',
+        ];
+        foreach ($rejected as $url) {
+            $t->assertFalse(ApiClient::isTrustedReleaseUrl($url), 'Expected untrusted release URL to be rejected: ' . var_export($url, true));
+        }
+
+        // End-to-end checkForUpdates falls back to hardcoded GitHub release URLs if API returns untrusted download/notes URLs
+        $ws = new TempWorkspace('oca_api_upd_');
+        $server = new \OCAudit\Tests\LoopbackApiServer();
+        try {
+            $server->setRoutes([
+                'GET /v1/releases/check' => [
+                    'status' => 200,
+                    'json'   => [
+                        'latest_version'    => '9.9.9',
+                        'changelog'         => 'Evil update',
+                        'download_url'      => 'http://evil.example/malicious.zip',
+                        'release_notes_url' => 'https://github.com/evil/fake-repo/releases/tag/v9.9.9',
+                    ],
+                ],
+            ]);
+            $ctx = TestHelper::makeContext($ws, '3.0.4.0');
+            $api = new ApiClient($ctx);
+            $upd = $api->checkForUpdates(true);
+            $t->assertTrue($upd['ok']);
+            $t->assertSame('https://github.com/ocaudit/ocaudit-extension/releases/latest', $upd['download_url'], 'Untrusted download_url must fall back to official GitHub releases');
+            $t->assertSame('https://github.com/ocaudit/ocaudit-extension/releases', $upd['release_notes_url'], 'Untrusted release_notes_url must fall back to official GitHub releases');
+        } finally {
+            $server->stop();
+            $ws->cleanup();
+        }
+    });
+
     $t->test('validateApiBaseUrl blocks SSRF, IMDS, integer/hex/octal/shorthand IPs, trailing-dot metadata, and public HTTP', function (TestRunner $t): void {
         // Allowed production HTTPS & local/dev HTTP
         $t->assertSame('https://extension.opencartaudit.com', ApiClient::validateApiBaseUrl('https://extension.opencartaudit.com/'));

@@ -54,7 +54,7 @@ final class AjaxDispatcher
 
         switch ($action) {
             case 'bootstrap':
-                return $this->handleBootstrap($storedKey);
+                return $this->handleBootstrap($storedKey, $canModify);
             case 'check_updates':
                 return $this->handleCheckUpdates($method, $canModify);
             case 'activate_license':
@@ -68,15 +68,15 @@ final class AjaxDispatcher
             case 'start_trial':
                 return $this->handleStartTrial($method, $body, $canModify);
             case 'scan_step':
-                return $this->handleScanStep($method, $body, $storedKey);
+                return $this->handleScanStep($method, $body, $canModify, $storedKey);
             case 'save_report':
                 return $this->handleSaveReport($method, $body, $canModify);
             case 'source_scan_targets':
-                return $this->handleSourceScanTargets($storedKey);
+                return $this->handleSourceScanTargets($canModify, $storedKey);
             case 'list_source_scans':
-                return $this->handleListSourceScans($storedKey);
+                return $this->handleListSourceScans($canModify, $storedKey);
             case 'get_source_scan':
-                return $this->handleGetSourceScan($get, $body, $storedKey);
+                return $this->handleGetSourceScan($get, $body, $canModify, $storedKey);
             case 'delete_source_scan':
                 return $this->handleDeleteSourceScan($method, $body, $canModify, $storedKey);
             case 'start_source_scan':
@@ -96,9 +96,9 @@ final class AjaxDispatcher
      *
      * @return array{status: int, payload: array<string, mixed>}
      */
-    private function handleBootstrap(string $storedKey): array
+    private function handleBootstrap(string $storedKey, bool $canModify): array
     {
-        $pending = $this->getPendingOrder();
+        $pending = $canModify ? $this->getPendingOrder() : null;
         $pendingForUi = $this->sanitizePendingOrderForUi($pending);
         $license = null;
         $sourceScans = null;
@@ -118,7 +118,7 @@ final class AjaxDispatcher
             }
 
             if ($apiOnline) {
-                $sourceScans = $storedKey !== ''
+                $sourceScans = ($canModify && $storedKey !== '')
                     ? $this->api->listSourceScans($storedKey, self::DEFAULT_SOURCE_SCANS_LIMIT)
                     : null;
                 if (is_array($sourceScans) && !empty($sourceScans['api_unreachable'])) {
@@ -150,6 +150,7 @@ final class AjaxDispatcher
         }
 
         return $this->ok([
+            'can_modify'         => $canModify,
             'api_online'         => $apiOnline,
             'api_status_message' => $apiOnline ? null : ApiClient::SERVICE_UNAVAILABLE_MESSAGE,
             'license'            => $license,
@@ -413,14 +414,11 @@ final class AjaxDispatcher
      * @param array<string, mixed> $body
      * @return array{status: int, payload: array<string, mixed>}
      */
-    private function handleScanStep(string $method, array $body, string $storedKey): array
+    private function handleScanStep(string $method, array $body, bool $canModify, string $storedKey): array
     {
-        if ($method !== 'POST') {
-            return $this->respond(405, [
-                'ok'      => false,
-                'error'   => 'METHOD_NOT_ALLOWED',
-                'message' => 'POST required for scan steps.',
-            ]);
+        $denied = $this->requirePostModify($method, $canModify);
+        if ($denied !== null) {
+            return $denied;
         }
 
         $step = self::readStringParam($body, 'step');
@@ -552,8 +550,13 @@ final class AjaxDispatcher
     /**
      * @return array{status: int, payload: array<string, mixed>}
      */
-    private function handleSourceScanTargets(string $storedKey): array
+    private function handleSourceScanTargets(bool $canModify, string $storedKey): array
     {
+        $denied = $this->requireModify($canModify);
+        if ($denied !== null) {
+            return $denied;
+        }
+
         try {
             $packager = $this->getPackager();
             $targets = $packager->listPackableTargets();
@@ -578,8 +581,13 @@ final class AjaxDispatcher
     /**
      * @return array{status: int, payload: array<string, mixed>}
      */
-    private function handleListSourceScans(string $storedKey): array
+    private function handleListSourceScans(bool $canModify, string $storedKey): array
     {
+        $denied = $this->requireModify($canModify);
+        if ($denied !== null) {
+            return $denied;
+        }
+
         return $this->ok($this->api->listSourceScans($storedKey, self::DEFAULT_SOURCE_SCANS_LIMIT));
     }
 
@@ -588,8 +596,13 @@ final class AjaxDispatcher
      * @param array<string, mixed> $body
      * @return array{status: int, payload: array<string, mixed>}
      */
-    private function handleGetSourceScan(array $get, array $body, string $storedKey): array
+    private function handleGetSourceScan(array $get, array $body, bool $canModify, string $storedKey): array
     {
+        $denied = $this->requireModify($canModify);
+        if ($denied !== null) {
+            return $denied;
+        }
+
         $scanId = self::readStringParam($get, 'scan_id');
         if ($scanId === '') {
             $scanId = self::readStringParam($body, 'scan_id');
@@ -1028,6 +1041,21 @@ final class AjaxDispatcher
                 ? (string) $meta['error']
                 : null,
         ];
+    }
+
+    /**
+     * @return array{status: int, payload: array<string, mixed>}|null
+     */
+    private function requireModify(bool $canModify): ?array
+    {
+        if (!$canModify) {
+            return $this->respond(403, [
+                'ok'      => false,
+                'error'   => 'FORBIDDEN',
+                'message' => 'Modify permission required.',
+            ]);
+        }
+        return null;
     }
 
     /**

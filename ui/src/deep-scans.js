@@ -65,6 +65,14 @@ function renderLiveScanCard(scan) {
 }
 
 export function renderSourceScansTab() {
+  if (state.canModify === false) {
+    return (
+      '<div class="alert alert-info" style="margin-bottom:0;" role="status">' +
+        '<i class="fa fa-lock" aria-hidden="true"></i> Administrator <strong>modify</strong> permission is required to run Deep Source Scans or view exploit reports.' +
+      '</div>'
+    );
+  }
+
   const limit = getMonthlySourceScanLimit();
   const used = getMonthlySourceScansUsed();
   const remaining = Math.max(0, limit - used);

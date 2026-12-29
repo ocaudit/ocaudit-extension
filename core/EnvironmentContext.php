@@ -9,7 +9,50 @@ namespace OCAudit\Core;
  */
 final class EnvironmentContext
 {
-    public const PLUGIN_VERSION = '1.0.1';
+    public const PLUGIN_VERSION = '1.0.2';
+
+    /**
+     * Exact canonical relative paths shipped by OCAudit across OC 1.5, 2.3, 3.0, and 4.x.
+     * Used for self-exclusion instead of broad substring checks so attacker files containing
+     * "ocaudit" in their name cannot evade audits or packaging.
+     *
+     * @var array<string, bool>
+     */
+    private const OWN_PLUGIN_FILES = [
+        'admin/controller/module/ocaudit.php'                                     => true,
+        'admin/controller/extension/module/ocaudit.php'                           => true,
+        'admin/language/english/module/ocaudit.php'                               => true,
+        'admin/language/en-gb/extension/module/ocaudit.php'                       => true,
+        'admin/view/template/module/ocaudit.tpl'                                  => true,
+        'admin/view/template/extension/module/ocaudit.tpl'                        => true,
+        'admin/view/template/extension/module/ocaudit.twig'                       => true,
+        'admin/view/javascript/ocaudit/ocaudit-app.js'                            => true,
+        'admin/view/stylesheet/ocaudit/ocaudit-app.css'                           => true,
+        'system/library/ocaudit/autoload.php'                                     => true,
+        'system/library/ocaudit/ajaxdispatcher.php'                               => true,
+        'system/library/ocaudit/apiclient.php'                                    => true,
+        'system/library/ocaudit/auditengine.php'                                  => true,
+        'system/library/ocaudit/environmentcontext.php'                           => true,
+        'system/library/ocaudit/extensioninventory.php'                           => true,
+        'system/library/ocaudit/extensionmanifestcollector.php'                   => true,
+        'system/library/ocaudit/extensionpackager.php'                            => true,
+        'system/library/ocaudit/storefactscollector.php'                          => true,
+        'extension/ocaudit/install.json'                                          => true,
+        'extension/ocaudit/admin/controller/module/ocaudit.php'                   => true,
+        'extension/ocaudit/admin/language/en-gb/module/ocaudit.php'               => true,
+        'extension/ocaudit/admin/view/template/module/ocaudit.twig'               => true,
+        'extension/ocaudit/admin/view/javascript/ocaudit/ocaudit-app.js'          => true,
+        'extension/ocaudit/admin/view/stylesheet/ocaudit/ocaudit-app.css'         => true,
+        'extension/ocaudit/system/library/ocaudit/autoload.php'                   => true,
+        'extension/ocaudit/system/library/ocaudit/ajaxdispatcher.php'             => true,
+        'extension/ocaudit/system/library/ocaudit/apiclient.php'                  => true,
+        'extension/ocaudit/system/library/ocaudit/auditengine.php'                => true,
+        'extension/ocaudit/system/library/ocaudit/environmentcontext.php'         => true,
+        'extension/ocaudit/system/library/ocaudit/extensioninventory.php'         => true,
+        'extension/ocaudit/system/library/ocaudit/extensionmanifestcollector.php' => true,
+        'extension/ocaudit/system/library/ocaudit/extensionpackager.php'          => true,
+        'extension/ocaudit/system/library/ocaudit/storefactscollector.php'        => true,
+    ];
 
     private const CACHE_PHP_GUARD = "<?php exit; ?>\n";
     private const MAX_SANITIZE_DEPTH = 64;
@@ -87,6 +130,15 @@ final class EnvironmentContext
         $this->dbQueryFn = $config['db_query'];
         $this->getSettingFn = $config['get_setting'];
         $this->saveSettingsFn = $config['save_settings'];
+    }
+
+    /**
+     * Returns true only for exact canonical relative paths belonging to OCAudit itself.
+     */
+    public static function isOwnPluginFile(string $canonicalRelPath): bool
+    {
+        $norm = strtolower(ltrim(str_replace('\\', '/', trim($canonicalRelPath)), '/'));
+        return $norm !== '' && isset(self::OWN_PLUGIN_FILES[$norm]);
     }
 
     /**

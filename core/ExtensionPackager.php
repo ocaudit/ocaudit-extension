@@ -53,6 +53,10 @@ final class ExtensionPackager
         '.env.local'           => true,
         '.env.production'      => true,
         '.htpasswd'            => true,
+        '.npmrc'               => true,
+        '.netrc'               => true,
+        '.pgpass'              => true,
+        '.pypirc'              => true,
         'php.ini'              => true,
         '.user.ini'            => true,
         'id_rsa'               => true,
@@ -80,8 +84,10 @@ final class ExtensionPackager
         'logs'          => true,
         'backup'        => true,
         'backups'       => true,
-        'ocaudit'       => true,
     ];
+
+    private const MAX_PREVIEW_FILES_PER_TARGET = 40;
+    private const REDACTED_TOKEN = '[REDACTED_BY_OCAUDIT]';
 
     /** @var array<string, bool> */
     private const CORE_SYSTEM_LIBRARIES = [
@@ -264,16 +270,35 @@ final class ExtensionPackager
                 $customBytes += $t['size_bytes'];
             }
 
+            $previewPaths = [];
+            foreach ($t['files'] as $fEntry) {
+                if (count($previewPaths) >= self::MAX_PREVIEW_FILES_PER_TARGET) {
+                    break;
+                }
+                if (isset($fEntry['zip_path']) && is_string($fEntry['zip_path'])) {
+                    $previewPaths[] = $fEntry['zip_path'];
+                }
+            }
+            foreach ($t['virtual_files'] as $vEntry) {
+                if (count($previewPaths) >= self::MAX_PREVIEW_FILES_PER_TARGET) {
+                    break;
+                }
+                if (isset($vEntry['zip_path']) && is_string($vEntry['zip_path'])) {
+                    $previewPaths[] = $vEntry['zip_path'];
+                }
+            }
+
             $publicItems[] = [
-                'id'          => $t['id'],
-                'name'        => $t['name'],
-                'type'        => $t['type'],
-                'code'        => $t['code'],
-                'version'     => $t['version'],
-                'author'      => $t['author'],
-                'is_bundled'  => $t['is_bundled'],
-                'files_count' => $t['files_count'],
-                'size_bytes'  => $t['size_bytes'],
+                'id'            => $t['id'],
+                'name'          => $t['name'],
+                'type'          => $t['type'],
+                'code'          => $t['code'],
+                'version'       => $t['version'],
+                'author'        => $t['author'],
+                'is_bundled'    => $t['is_bundled'],
+                'files_count'   => $t['files_count'],
+                'size_bytes'    => $t['size_bytes'],
+                'files_preview' => $previewPaths,
             ];
         }
 
@@ -405,6 +430,8 @@ final class ExtensionPackager
         $addedPaths = [];
         $filesCount = 0;
         $uncompressedTotal = 0;
+        $redactedFilesCount = 0;
+        $skippedSecretFilesCount = 0;
         $manifestExtensions = [];
         $closed = false;
 
@@ -412,7 +439,7 @@ final class ExtensionPackager
             foreach ($chosen as $target) {
                 $targetFilesAdded = 0;
 
-                // 1. Real files on disk (pre-validated by validateDiskFile)
+                // 1. Real files on disk (pre-validated by validateDiskFile + client-side secret inspection/redaction)
                 foreach ($target['files'] as $entry) {
                     $zipEntry = 'upload/' . ltrim($entry['zip_path'], '/');
                     if (isset($addedPaths[$zipEntry])) {
@@ -423,13 +450,29 @@ final class ExtensionPackager
                             'Selected extensions exceed the ' . self::MAX_FILES . ' files packaging safety limit. Please select fewer extensions.'
                         );
                     }
-                    $size = (int) $entry['size'];
+                    $rawContent = @file_get_contents($entry['abs_path']);
+                    if (!is_string($rawContent)) {
+                        continue;
+                    }
+                    $inspected = self::inspectAndRedactContent($rawContent, $entry['zip_path']);
+                    if (!empty($inspected['skip'])) {
+                        $skippedSecretFilesCount++;
+                        continue;
+                    }
+                    $sanitizedContent = (string) $inspected['content'];
+                    if ((int) $inspected['redactions'] > 0) {
+                        $redactedFilesCount++;
+                    }
+                    $size = strlen($sanitizedContent);
+                    if ($size <= 0 || $size > self::MAX_SINGLE_FILE_BYTES) {
+                        continue;
+                    }
                     if ($uncompressedTotal + $size > self::MAX_UNCOMPRESSED_BYTES) {
                         throw new \RuntimeException(
                             'Selected extensions exceed the 300 MiB uncompressed packaging safety limit. Please select fewer extensions.'
                         );
                     }
-                    if (!$zip->addFile($entry['abs_path'], $zipEntry)) {
+                    if (!$zip->addFromString($zipEntry, $sanitizedContent)) {
                         throw new \RuntimeException('Failed to add source file to temporary ZIP archive: ' . $zipEntry);
                     }
                     $addedPaths[$zipEntry] = true;
@@ -438,7 +481,7 @@ final class ExtensionPackager
                     $uncompressedTotal += $size;
                 }
 
-                // 2. Virtual entries (e.g. OCMOD XML stored in database)
+                // 2. Virtual entries (e.g. OCMOD XML stored in database, also sanitized for hardcoded secrets)
                 foreach ($target['virtual_files'] as $vEntry) {
                     $zipEntry = ltrim(str_replace('\\', '/', (string) $vEntry['zip_path']), '/');
                     if (
@@ -450,9 +493,18 @@ final class ExtensionPackager
                     if (!isset($vEntry['content']) || !is_string($vEntry['content'])) {
                         continue;
                     }
-                    $content = $vEntry['content'];
-                    if (trim($content) === '') {
+                    $rawContent = $vEntry['content'];
+                    if (trim($rawContent) === '') {
                         continue;
+                    }
+                    $inspected = self::inspectAndRedactContent($rawContent, $zipEntry);
+                    if (!empty($inspected['skip'])) {
+                        $skippedSecretFilesCount++;
+                        continue;
+                    }
+                    $content = (string) $inspected['content'];
+                    if ((int) $inspected['redactions'] > 0) {
+                        $redactedFilesCount++;
                     }
                     $size = strlen($content);
                     if ($size <= 0 || $size > self::MAX_SINGLE_FILE_BYTES) {
@@ -492,14 +544,16 @@ final class ExtensionPackager
 
             // Include lightweight metadata manifest for scanner context (UTF-8-resilient for legacy OC 1.5/2.x names)
             $metaJson = EnvironmentContext::encodeJson([
-                'packaged_by'      => 'OCAudit/' . EnvironmentContext::PLUGIN_VERSION,
-                'packaged_at'      => gmdate('c'),
-                'opencart_version' => $this->ctx->opencartVersion,
-                'php_version'      => $this->ctx->phpVersion,
-                'mode'             => $mode,
-                'extensions_count' => count($manifestExtensions),
-                'files_count'      => $filesCount,
-                'extensions'       => $manifestExtensions,
+                'packaged_by'                => 'OCAudit/' . EnvironmentContext::PLUGIN_VERSION,
+                'packaged_at'                => gmdate('c'),
+                'opencart_version'           => $this->ctx->opencartVersion,
+                'php_version'                => $this->ctx->phpVersion,
+                'mode'                       => $mode,
+                'extensions_count'           => count($manifestExtensions),
+                'files_count'                => $filesCount,
+                'redacted_files_count'       => $redactedFilesCount,
+                'skipped_secret_files_count' => $skippedSecretFilesCount,
+                'extensions'                 => $manifestExtensions,
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
             if (!is_string($metaJson) || !$zip->addFromString('ocaudit-package-manifest.json', $metaJson)) {
                 throw new \RuntimeException('Failed to write package manifest into temporary ZIP archive.');
@@ -740,9 +794,6 @@ final class ExtensionPackager
                     $modId = trim((string) ($mod['modification_id'] ?? ''));
                     $code = trim((string) ($mod['code'] ?? ''));
                     $modName = trim((string) ($mod['name'] ?? ''));
-                    if ($this->isSelfExtension($code) || $this->isSelfExtension($modName)) {
-                        continue;
-                    }
                     $inlineXml = isset($mod['xml']) && is_string($mod['xml']) ? $mod['xml'] : null;
                     if (isset($mod['xml_bytes']) && is_numeric($mod['xml_bytes'])) {
                         $xmlBytes = (int) $mod['xml_bytes'];
@@ -797,9 +848,6 @@ final class ExtensionPackager
                     if ($base === '.' || $base === '..' || strtolower(substr($base, -10)) !== '.ocmod.xml') {
                         continue;
                     }
-                    if ($this->isSelfExtension($base)) {
-                        continue;
-                    }
                     $xmlFile = $systemDir . '/' . $base;
                     $entry = $this->validateDiskFile($xmlFile, 'system/' . $base);
                     if ($entry === null) {
@@ -832,7 +880,7 @@ final class ExtensionPackager
                     if ($base === '.' || $base === '..' || strtolower(substr($base, -4)) !== '.xml') {
                         continue;
                     }
-                    if (strtolower($base) === 'vqmod_opencart.xml' || $this->isSelfExtension($base)) {
+                    if (strtolower($base) === 'vqmod_opencart.xml') {
                         continue;
                     }
                     $xmlFile = $vqmodDir . '/' . $base;
@@ -1321,9 +1369,6 @@ final class ExtensionPackager
                             if (isset(self::BLOCKED_DIRS[$name])) {
                                 return false;
                             }
-                            if (strpos($name, 'ocaudit') !== false) {
-                                return false;
-                            }
                         }
                         return true;
                     }
@@ -1395,15 +1440,16 @@ final class ExtensionPackager
             return null;
         }
 
+        // Exclude only OCAudit's exact known installation files (never arbitrary files containing "ocaudit")
+        if (EnvironmentContext::isOwnPluginFile($cleanZip)) {
+            return null;
+        }
+
         $parts = explode('/', $cleanZip);
         $lastIdx = count($parts) - 1;
         foreach ($parts as $idx => $seg) {
             $lowerSeg = strtolower($seg);
             if ($idx < $lastIdx && isset(self::BLOCKED_DIRS[$lowerSeg])) {
-                return null;
-            }
-            // Exclude OCAudit itself across OC 1.5, 2.3, 3.0, and 4.x regardless of folder/file naming
-            if ($this->isSelfExtension($lowerSeg)) {
                 return null;
             }
         }
@@ -1412,14 +1458,14 @@ final class ExtensionPackager
         if ($this->realRoot !== null && EnvironmentContext::isPathWithin($realPath, $this->realRoot)) {
             $relReal = self::relativePathUnder($realPath, $this->realRoot);
             if ($relReal !== '') {
+                if (EnvironmentContext::isOwnPluginFile($relReal)) {
+                    return null;
+                }
                 $realParts = explode('/', $relReal);
                 $realLastIdx = count($realParts) - 1;
                 foreach ($realParts as $idx => $seg) {
                     $lowerSeg = strtolower($seg);
                     if ($idx < $realLastIdx && isset(self::BLOCKED_DIRS[$lowerSeg])) {
-                        return null;
-                    }
-                    if ($this->isSelfExtension($lowerSeg)) {
                         return null;
                     }
                 }
@@ -1464,20 +1510,19 @@ final class ExtensionPackager
             || strpos($baseLower, 'id_ed25519') === 0
             || strpos($baseLower, 'id_ecdsa') === 0
             || strpos($baseLower, 'id_dsa') === 0
-            || $this->isSelfExtension($baseLower)
         ) {
             return true;
         }
 
-        // Block SQL dumps, backups, logs, private keys, and swap files even with compound extensions (e.g. dump.sql.txt, config.bak.php)
-        if (preg_match('/\.(?:sql|bak|backup|dump|log|pem|key|p12|pfx|htpasswd|swp|swo)(?:\.|\z)/i', $baseLower) === 1) {
+        // Block SQL dumps, backups, logs, private keys, certificates, and swap files even with compound extensions
+        if (preg_match('/\.(?:sql|bak|backup|dump|log|pem|key|p8|p12|pfx|jks|crt|cer|der|kdbx|ovpn|ppk|htpasswd|swp|swo)(?:\.|\z)/i', $baseLower) === 1) {
             return true;
         }
 
-        // Block credential / secret JSON files (client_secret*.json, service-account*.json, credentials.json, secrets.json)
+        // Block credential / key / service-account JSON files (key.json, google-key.json, firebase-adminsdk.json, client_secret*.json, oauth-token.json, etc.)
         if (
-            preg_match('/(?:^|[._-])(?:client[._-]secret|service[._-]account).*\.json\z/i', $baseLower) === 1
-            || preg_match('/(?:^|[._-])(?:credentials|secrets?)\.json\z/i', $baseLower) === 1
+            preg_match('/(?:^|[._-])(?:client[._-]?secret|service[._-]?account|adminsdk|firebase|gcloud|keyfile|keystore|oauth|token|credentials?|secrets?|api[._-]?key|passwd|password)(?:[._-].*)?\.json\z/i', $baseLower) === 1
+            || preg_match('/(?:^|[._-])key\.json\z/i', $baseLower) === 1
         ) {
             return true;
         }
@@ -1501,6 +1546,134 @@ final class ExtensionPackager
             return true;
         }
 
+        return false;
+    }
+
+    /**
+     * Client-side content scanner & line-preserving secret redactor executed before files enter the upload ZIP.
+     * - Skips entire files containing PEM private key blocks or service-account JSON key blobs.
+     * - Redacts high-confidence provider API keys, JWTs, URL credentials, and hardcoded key/secret/password
+     *   string assignments in-place without altering line counts so line numbers in audit reports stay exact.
+     *
+     * @return array{skip: bool, content: string, redactions: int}
+     */
+    public static function inspectAndRedactContent(string $content, string $zipPath): array
+    {
+        if (preg_match('/-----BEGIN\s+(?:[A-Z0-9 ]+\s+)?PRIVATE\s+KEY-----/i', $content) === 1) {
+            return ['skip' => true, 'content' => '', 'redactions' => 0];
+        }
+
+        $ext = strtolower(pathinfo($zipPath, PATHINFO_EXTENSION));
+        if (
+            $ext === 'json'
+            && stripos($content, '"private_key"') !== false
+            && (
+                stripos($content, '"client_email"') !== false
+                || stripos($content, '"service_account"') !== false
+                || stripos($content, '"private_key_id"') !== false
+            )
+        ) {
+            return ['skip' => true, 'content' => '', 'redactions' => 0];
+        }
+
+        $redactions = 0;
+        $sanitized = $content;
+
+        // 1. High-confidence provider API keys, tokens, JWTs, and embedded URL passwords
+        $providerPatterns = [
+            '/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/',
+            '/\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b/',
+            '/\b(?:gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,})\b/',
+            '/\bsk-(?:proj-|ant-api\d+-)?[0-9A-Za-z_-]{24,}\b/',
+            '/\bAIza[0-9A-Za-z\-_]{35}\b/',
+            '/\bxox[baprs]-[0-9A-Za-z-]{10,}\b/',
+            '/\bSG\.[0-9A-Za-z_-]{16,}\.[0-9A-Za-z_-]{16,}\b/',
+            '/\bre_[0-9A-Za-z_]{20,}\b/',
+            '/\boca_live_[0-9A-Za-z_-]{20,}\b/',
+            '/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/',
+            '/(?:https?|mysql|postgres(?:ql)?|redis|rediss|amqp|amqps|smtp|smtps|ftp|ftps):\/\/[^\/\s:@\'"<>]+:\K[^\/\s@\'"<>]{4,}(?=@)/i',
+        ];
+        foreach ($providerPatterns as $regex) {
+            $count = 0;
+            $next = preg_replace($regex, self::REDACTED_TOKEN, $sanitized, -1, $count);
+            if (is_string($next)) {
+                $sanitized = $next;
+                $redactions += $count;
+            }
+        }
+
+        // 2. Hardcoded secret/key/token/password literal assignments in PHP, JS, and JSON
+        $secretKeyGroup = '(?:[a-z0-9_]*?(?:api[._-]?key|apikey|api[._-]?secret|apisecret|api[._-]?token|secret[._-]?key|secretkey|private[._-]?key|privatekey|access[._-]?key|auth[._-]?key|signing[._-]?key|encryption[._-]?key|client[._-]?secret|webhook[._-]?secret|signing[._-]?secret|merchant[._-]?key|merchant[._-]?secret|app[._-]?secret|access[._-]?token|refresh[._-]?token|auth[._-]?token|bearer[._-]?token|private[._-]?token|secret[._-]?token|service[._-]?account[._-]?key|passphrase|[a-z0-9_]+_(?:secret|token|password|passwd|pass)|(?:^|\b)(?:password|passwd|secret)))';
+
+        $assignPatterns = [
+            // define('API_SECRET', 'value')
+            '/(\bdefine\s*\(\s*[\'"](' . $secretKeyGroup . ')[\'"]\s*,\s*)([\'"])([^\r\n\'"]{8,256})\3/i',
+            // $api_key = 'value' or public const API_SECRET = "value"
+            '/((?:\$|(?:\b(?:public|protected|private|static|readonly|const|let|var)\s+)+)(' . $secretKeyGroup . ')\s*=\s*)([\'"])([^\r\n\'"]{8,256})\3/i',
+            // 'api_secret' => 'value' or "client_secret": "value"
+            '/((?:[\'"](' . $secretKeyGroup . ')[\'"]|\b(' . $secretKeyGroup . '))\s*(?:=>|:)\s*)([\'"])([^\r\n\'"]{8,256})\4/i',
+        ];
+
+        foreach ($assignPatterns as $idx => $regex) {
+            $next = preg_replace_callback(
+                $regex,
+                static function (array $m) use (&$redactions, $idx): string {
+                    if ($idx === 2) {
+                        $prefix = $m[1];
+                        $keyName = $m[2] !== '' ? $m[2] : $m[3];
+                        $quote = $m[4];
+                        $val = $m[5];
+                    } else {
+                        $prefix = $m[1];
+                        $keyName = $m[2];
+                        $quote = $m[3];
+                        $val = $m[4];
+                    }
+                    if (self::isBenignKeyOrLiteral($keyName, $val)) {
+                        return $m[0];
+                    }
+                    $redactions++;
+                    return $prefix . $quote . self::REDACTED_TOKEN . $quote;
+                },
+                $sanitized
+            );
+            if (is_string($next)) {
+                $sanitized = $next;
+            }
+        }
+
+        return [
+            'skip'       => false,
+            'content'    => $sanitized,
+            'redactions' => $redactions,
+        ];
+    }
+
+    /**
+     * Returns true when a key/value pair represents UI translation labels, placeholders, variable interpolation, or config keys.
+     */
+    private static function isBenignKeyOrLiteral(string $keyName, string $value): bool
+    {
+        // Preserve OpenCart language/UI label keys (e.g. $_['entry_password'] = 'Enter password')
+        if (preg_match('/^(?:text|entry|error|help|heading|button|column|tab|label|placeholder)_/i', $keyName) === 1) {
+            return true;
+        }
+        $trimmed = trim($value);
+        if ($trimmed === '' || $trimmed === self::REDACTED_TOKEN) {
+            return true;
+        }
+        // Preserve PHP double-quoted variable references, template placeholders, or env placeholders
+        if (strpos($trimmed, '$') !== false || strpos($trimmed, '{{') !== false || strpos($trimmed, '{%') !== false) {
+            return true;
+        }
+        // Preserve obvious documentation/sample placeholders
+        if (preg_match('/^(?:your[_-]|example|placeholder|changeme|replace[_-]?me|insert[_-]?here|dummy|sample|test[_-]?key|xxxx+|\*{4,}|0{8,}|12345678)/i', $trimmed) === 1) {
+            return true;
+        }
+        // Preserve OpenCart config/language key paths (e.g. "payment_stripe_api_key")
+        if (preg_match('/^(?:config|module|payment|shipping|total|feed|analytics|captcha|fraud|theme|extension)_[a-z0-9_]+\z/', $trimmed) === 1) {
+            return true;
+        }
         return false;
     }
 
@@ -1878,7 +2051,7 @@ final class ExtensionPackager
 
     private function isSelfExtension(string $name): bool
     {
-        return stripos($name, 'ocaudit') !== false;
+        return strtolower(trim($name)) === 'ocaudit';
     }
 
     private function isSafePathSegment(string $segment): bool

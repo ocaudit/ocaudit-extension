@@ -107,18 +107,19 @@ function render() {
   const paidActive = isPaidPlanActive();
 
   const savedKeyOffline = cfg.hasApiKey && !licData && state.apiOnline === false;
-  const showKeyInput = (!licData && !savedKeyOffline) || state.editingKey;
+  const readOnly = state.canModify === false;
+  const showKeyInput = !readOnly && ((!licData && !savedKeyOffline) || state.editingKey);
 
   const deepScanBtn = srcUnlocked
-    ? '<button type="button" id="oca-open-source-scan" class="btn btn-info">' +
+    ? '<button type="button" id="oca-open-source-scan" class="btn btn-info" ' + (readOnly ? 'disabled' : '') + '>' +
         '<i class="fa fa-code" aria-hidden="true"></i> Run Deep Scan <span class="badge">' + srcRemaining + ' left</span>' +
       '</button>'
-    : '<button type="button" id="oca-open-source-scan" class="btn btn-default">' +
+    : '<button type="button" id="oca-open-source-scan" class="btn btn-default" ' + (readOnly ? 'disabled' : '') + '>' +
         '<i class="fa fa-lock" aria-hidden="true"></i> Run Deep Scan' +
       '</button>';
 
   let upgradeBtn = '';
-  if (!paidActive && !savedKeyOffline) {
+  if (!readOnly && !paidActive && !savedKeyOffline) {
     if (state.pendingOrder) {
       upgradeBtn =
         '<button type="button" id="oca-complete-payment-btn" class="btn btn-warning" data-open-checkout="' + esc(state.pendingOrder.plan_tier || 'pro') + '">' +
@@ -160,7 +161,7 @@ function render() {
         '<span class="label label-success">' + esc(tierBadge) + '</span> ' +
         expiryStr +
         (srcUnlocked ? ' · Deep scans: <strong>' + srcUsed + '/' + srcLimit + '</strong>' : '') +
-        ' · <a href="#" id="oca-toggle-key-edit">Change key</a>' +
+        (!readOnly ? ' · <a href="#" id="oca-toggle-key-edit">Change key</a>' : '') +
       '</div>';
   } else if (savedKeyOffline && !showKeyInput) {
     licenseBlock =
@@ -168,8 +169,11 @@ function render() {
         '<span class="label label-warning">OFFLINE</span> ' +
         'License key saved' + (cfg.keyPrefix ? ' (<code>' + esc(cfg.keyPrefix) + '...</code>)' : '') +
         ' — status will sync automatically once OCAudit API is reachable.' +
-        ' · <a href="#" id="oca-toggle-key-edit">Change key</a>' +
+        (!readOnly ? ' · <a href="#" id="oca-toggle-key-edit">Change key</a>' : '') +
       '</div>';
+  } else if (readOnly) {
+    licenseBlock =
+      '<div class="oca-license-meta"><span class="label label-default">READ-ONLY</span> Modify permission is required to run scans, manage keys, or view Deep Source Scan reports.</div>';
   } else {
     const freeHints = [];
     if (trial) freeHints.push('start a ' + String(trial.name || 'Free Trial').toLowerCase());
@@ -237,13 +241,16 @@ function render() {
           '</div>' +
           '<div class="panel-body">' +
             '<div class="oca-btn-bar">' +
-              '<button type="button" id="oca-run-scan" class="btn btn-primary" ' + (state.scanning ? 'disabled' : '') + '>' +
+              '<button type="button" id="oca-run-scan" class="btn btn-primary" ' + (state.scanning || readOnly ? 'disabled' : '') + '>' +
                 (state.scanning ? '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Scanning...' : '<i class="fa fa-play" aria-hidden="true"></i> Start Scan') +
               '</button>' +
               deepScanBtn +
               upgradeBtn +
             '</div>' +
             licenseBlock +
+            '<div class="text-muted" style="margin-top:8px;font-size:11.5px;line-height:1.45;">' +
+              'Start Scan sends your store domain, OpenCart/PHP versions, security configuration checks, and extension metadata/hashes to the OCAudit API. No personal customer or order records are read or sent.' +
+            '</div>' +
             licenseAlert +
           '</div>' +
         '</div>' +
@@ -538,7 +545,8 @@ function render() {
       const kind = btn.dataset.copyKind;
       const key = btn.dataset.copyKey || kind;
       if (kind === 'loc' && active.file_path) {
-        copyToClipboard(active.file_path + (active.line_start ? ':' + active.line_start : ''), key);
+        const safeLine = safeInt(active.line_start);
+        copyToClipboard(String(active.file_path) + (safeLine > 0 ? ':' + safeLine : ''), key);
       } else if (kind === 'poc' && active.evidence_poc) {
         copyToClipboard(active.evidence_poc, key);
       } else if (kind === 'diff' && active.patch_unified_diff) {

@@ -1088,6 +1088,33 @@ export function renderModal() {
           '</div>'
         : '';
 
+    const previewFiles = [];
+    const seenPreview = new Set();
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || !state.selectedIds.has(it.id) || !Array.isArray(it.files_preview)) continue;
+      for (let j = 0; j < it.files_preview.length; j++) {
+        const fp = String(it.files_preview[j] || '').trim();
+        if (!fp || seenPreview.has(fp)) continue;
+        seenPreview.add(fp);
+        previewFiles.push(fp);
+      }
+    }
+    const maxShownPreview = 60;
+    const shownPreview = previewFiles.slice(0, maxShownPreview);
+    const hiddenPreviewCount = Math.max(0, summary.files - shownPreview.length);
+    const previewHtml =
+      shownPreview.length > 0
+        ? '<details class="oca-files-preview">' +
+            '<summary>Preview files to upload (' + summary.files + ' file' + (summary.files === 1 ? '' : 's') + ')</summary>' +
+            '<div class="oca-files-preview-note text-muted">Private keys, credential files, and detected hardcoded API secrets are excluded or redacted automatically before upload.</div>' +
+            '<ul class="oca-files-preview-list">' +
+              shownPreview.map((fp) => '<li><code>' + esc(fp) + '</code></li>').join('') +
+              (hiddenPreviewCount > 0 ? '<li class="text-muted">&hellip; and ' + hiddenPreviewCount + ' more file' + (hiddenPreviewCount === 1 ? '' : 's') + '</li>' : '') +
+            '</ul>' +
+          '</details>'
+        : '';
+
     bodyHtml =
       '<div class="oca-modal-head-row">' +
         '<span>Select the extensions you want to check for security issues.</span>' +
@@ -1112,6 +1139,7 @@ export function renderModal() {
 
       toolbarHtml +
       tableHtml +
+      previewHtml +
 
       (state.modalSubmitting
         ? '<div style="margin-top:12px;">' +

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   esc,
   safeUrl,
+  safeReleaseUrl,
   renderSafeMarkdown,
   renderDiffLines,
   extractNarrativeMarkdown,
@@ -63,6 +64,30 @@ test('safeUrl allows valid http/https URLs and blocks dangerous schemes and cont
   assert.equal(safeUrl(null), null);
   assert.equal(safeUrl(undefined), null);
   assert.equal(safeUrl(12345), null);
+});
+
+test('safeReleaseUrl allows only HTTPS OCAudit GitHub repo and opencartaudit.com URLs', () => {
+  assert.equal(
+    safeReleaseUrl('https://github.com/ocaudit/ocaudit-extension/releases/download/v1.0.2/ocaudit.ocmod.zip'),
+    'https://github.com/ocaudit/ocaudit-extension/releases/download/v1.0.2/ocaudit.ocmod.zip'
+  );
+  assert.equal(
+    safeReleaseUrl('https://opencartaudit.com/#download'),
+    'https://opencartaudit.com/#download'
+  );
+  assert.equal(
+    safeReleaseUrl('https://extension.opencartaudit.com/v1/releases/latest'),
+    'https://extension.opencartaudit.com/v1/releases/latest'
+  );
+
+  // Reject plaintext HTTP, foreign GitHub repos, arbitrary domains, non-443 ports, and traversal
+  assert.equal(safeReleaseUrl('http://github.com/ocaudit/ocaudit-extension/releases/latest'), null);
+  assert.equal(safeReleaseUrl('http://opencartaudit.com/file.zip'), null);
+  assert.equal(safeReleaseUrl('https://github.com/evil/ocaudit-extension/releases/latest'), null);
+  assert.equal(safeReleaseUrl('https://evil.example/ocaudit.ocmod.zip'), null);
+  assert.equal(safeReleaseUrl('https://github.com:8443/ocaudit/ocaudit-extension/releases/latest'), null);
+  assert.equal(safeReleaseUrl('https://github.com/ocaudit/ocaudit-extension/../../evil/repo'), null);
+  assert.equal(safeReleaseUrl('https://github.com/ocaudit/ocaudit-extension/%2e%2e/%2e%2e/evil/repo'), null);
 });
 
 test('renderDiffLines highlights meta, hunk, added, deleted, and context lines while escaping HTML', () => {
@@ -473,7 +498,57 @@ test('scan modal renders native OpenCart extension table immediately with zero t
   assert.match(modalHtml, /<strong>5<\/strong> of 10 scans left this month/);
   assert.doesNotMatch(modalHtml, /Max ZIP|config\.php|\.env|\*\.sql|OCMOD\/VQMod|1 extensions|7\.1 KB/);
 
+  // When targets include files_preview, modal renders collapsible pre-upload file preview
+  state.targetsData.items[0].files_preview = ['admin/controller/extension/module/quick_wishlist.php'];
+  const previewModalHtml = renderModal();
+  assert.match(previewModalHtml, /Preview files to upload \(7 files\)/);
+  assert.match(previewModalHtml, /admin\/controller\/extension\/module\/quick_wishlist\.php/);
+
   state.modalOpen = false;
+});
+
+test('report-view escapes and normalizes malicious line_start to prevent admin XSS', () => {
+  const scanId = '99999999-9999-4999-8999-999999999999';
+  state.activeReportScanId = scanId;
+  state.reportSeverityFilter = 'all';
+  state.selectedFindingIdx = 0;
+  state.reportTechOpen = true;
+  state.loadingReportId = null;
+  state.sourceScanReports[scanId] = {
+    id: scanId,
+    extension_name: 'XSS Test Ext',
+    report: {
+      findings: [
+        {
+          severity: 'high',
+          title: 'Untrusted line_start payload',
+          file_path: 'a.php',
+          line_start: '<img src=x onerror=alert(1)>',
+          cvss: 'not-a-number',
+        },
+        {
+          severity: 'medium',
+          title: 'Valid numeric line_start',
+          file_path: 'b.php',
+          line_start: 42,
+        },
+      ],
+    },
+  };
+
+  const xssHtml = renderSourceReportWorkspace(scanId);
+  assert.doesNotMatch(xssHtml, /<img/i);
+  assert.doesNotMatch(xssHtml, /onerror=/i);
+  assert.doesNotMatch(xssHtml, /CVSS NaN/);
+  assert.match(xssHtml, /<code>a\.php<\/code>/);
+
+  state.selectedFindingIdx = 1;
+  const numericHtml = renderSourceReportWorkspace(scanId);
+  assert.match(numericHtml, /<code>b\.php:42<\/code>/);
+
+  state.activeReportScanId = null;
+  state.reportTechOpen = false;
+  delete state.sourceScanReports[scanId];
 });
 
 test('checkout modal groups monthly/yearly plans with toggle, side-by-side comparison cards, and live savings math', () => {

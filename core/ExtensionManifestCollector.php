@@ -43,7 +43,6 @@ final class ExtensionManifestCollector
         'backup'        => true,
         'backups'       => true,
         'ocmod'         => true,
-        'ocaudit'       => true,
     ];
 
     /**
@@ -427,7 +426,7 @@ final class ExtensionManifestCollector
                 continue;
             }
             $lower = strtolower($entry);
-            if (isset(self::SKIPPED_DIRS[$lower]) || strpos($lower, 'ocaudit') !== false) {
+            if (isset(self::SKIPPED_DIRS[$lower])) {
                 continue;
             }
             $vendorPath = $realExtRoot . DIRECTORY_SEPARATOR . $entry;
@@ -603,9 +602,6 @@ final class ExtensionManifestCollector
                             if ($skipOc4ExcludedSubdirs && isset(self::OC4_EXCLUDED_SUBDIRS[$name])) {
                                 return false;
                             }
-                            if (strpos($name, 'ocaudit') !== false) {
-                                return false;
-                            }
                         }
                         return true;
                     }
@@ -637,11 +633,10 @@ final class ExtensionManifestCollector
                 if ($ext !== 'php' && $ext !== 'xml' && $base !== 'install.json') {
                     continue;
                 }
-                // Never inspect config/secret files or OCAudit's own files
+                // Never inspect config/secret files
                 if (
                     strpos($base, 'config.php') === 0
                     || strpos($base, '.env') === 0
-                    || strpos($base, 'ocaudit') !== false
                 ) {
                     continue;
                 }
@@ -698,8 +693,8 @@ final class ExtensionManifestCollector
             $relPath = ltrim(str_replace('\\', '/', substr($realFile, strlen($rootPrefix))), '/');
         }
 
-        // Exclude any nested OCAudit path (e.g. OC 4 extension/ocaudit/install.json)
-        if (stripos($relPath, 'ocaudit') !== false) {
+        // Exclude only OCAudit's exact known installation files (never arbitrary files containing "ocaudit")
+        if (EnvironmentContext::isOwnPluginFile($relPath)) {
             return null;
         }
 

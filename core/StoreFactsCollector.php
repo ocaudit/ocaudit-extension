@@ -1748,8 +1748,7 @@ final class StoreFactsCollector
                                 $name = strtolower($current->getFilename());
                                 return $name !== 'cache'
                                     && $name !== 'vendor'
-                                    && $name !== 'node_modules'
-                                    && strpos($name, 'ocaudit') === false;
+                                    && $name !== 'node_modules';
                             }
                             return true;
                         }
@@ -1772,11 +1771,6 @@ final class StoreFactsCollector
                         continue;
                     }
                     $path = $file->getPathname();
-                    // Check only the portion relative to $realDir so stores hosted under a path containing "ocaudit" still scan
-                    $relFromDir = substr($path, $realDirPrefixLen);
-                    if (is_string($relFromDir) && stripos($relFromDir, 'ocaudit') !== false) {
-                        continue;
-                    }
                     // Use @filemtime() instead of SplFileInfo::getMTime() so mid-scan file deletion never aborts iteration
                     $mtime = @filemtime($path);
                     if (!is_int($mtime) || $mtime < $sinceTs) {

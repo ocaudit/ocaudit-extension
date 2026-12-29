@@ -25,7 +25,7 @@ export const cfg = {
   ajaxUrl: ds.ajaxUrl || '',
   ocVersion: ds.ocVersion || 'unknown',
   phpVersion: ds.phpVersion || 'unknown',
-  pluginVersion: ds.pluginVersion || '1.0.1',
+  pluginVersion: ds.pluginVersion || '1.0.2',
   hasApiKey: ds.hasApiKey === '1',
   keyPrefix: ds.keyPrefix || '',
   uiTheme: ds.uiTheme || 'bs3',
@@ -33,6 +33,7 @@ export const cfg = {
 
 export const state = {
   loadingInitial: true,
+  canModify: true,
   apiOnline: true,
   apiErrorMsg: null,
   retryingConnection: false,

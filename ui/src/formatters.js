@@ -31,6 +31,55 @@ export function safeUrl(rawUrl) {
   }
 }
 
+/**
+ * Allows only HTTPS release/download URLs pointing to the official OCAudit GitHub repository
+ * or opencartaudit.com hosts.
+ */
+export function safeReleaseUrl(rawUrl) {
+  const clean = safeUrl(rawUrl);
+  if (!clean) return null;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.port && parsed.port !== '443') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'github.com') {
+      const path = parsed.pathname || '';
+      let decoded = path;
+      try {
+        decoded = decodeURIComponent(path);
+      } catch (_e) {
+        return null;
+      }
+      if (path.indexOf('/ocaudit/ocaudit-extension/') !== 0 && path !== '/ocaudit/ocaudit-extension') {
+        return null;
+      }
+      if (
+        path.indexOf('..') !== -1 ||
+        path.indexOf('//') !== -1 ||
+        decoded.indexOf('..') !== -1 ||
+        decoded.indexOf('//') !== -1 ||
+        decoded.indexOf('\\') !== -1 ||
+        /[\u0000-\u001f\u007f]/.test(decoded)
+      ) {
+        return null;
+      }
+      return parsed.href;
+    }
+    if (
+      host === 'opencartaudit.com' ||
+      host === 'www.opencartaudit.com' ||
+      host === 'extension.opencartaudit.com'
+    ) {
+      return parsed.href;
+    }
+    return null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 export function safeInt(val, fallback) {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback || 0;

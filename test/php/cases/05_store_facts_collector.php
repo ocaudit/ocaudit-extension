@@ -183,4 +183,23 @@ return static function (TestRunner $t, string $extensionRoot): void {
             $ws->cleanup();
         }
     });
+
+    $t->test('webshells containing ocaudit in filename or directory cannot evade malware detection', function (TestRunner $t): void {
+        $ws = new TempWorkspace('oca_facts_evasion_');
+        try {
+            // Reproduces Issue #1 Finding 3: identical webshell named shell.php vs ocaudit_helper.php vs inside ocaudit dir
+            $ws->writeFile('admin/controller/extension/module/shell.php', '<?php eval(base64_decode($_POST["x"]));');
+            $ws->writeFile('admin/controller/extension/module/ocaudit_helper.php', '<?php eval(base64_decode($_POST["x"]));');
+            $ws->writeFile('extension/ocaudit/admin/controller/module/backdoor.php', '<?php system($_POST["cmd"]);');
+            // Clean OCAudit controller must NOT trigger a false positive
+            $ws->writeFile('admin/controller/extension/module/ocaudit.php', '<?php class ControllerExtensionModuleOcaudit { public function index() {} }');
+
+            $ctx = TestHelper::makeContext($ws, '3.0.4.0');
+            $facts = (new StoreFactsCollector($ctx))->collect();
+
+            $t->assertSame(3, $facts['malware.webshell_pattern_count'], 'All 3 webshells including ocaudit_helper.php and extension/ocaudit/backdoor.php must be counted');
+        } finally {
+            $ws->cleanup();
+        }
+    });
 };

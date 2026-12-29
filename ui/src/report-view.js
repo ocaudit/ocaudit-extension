@@ -111,9 +111,12 @@ export function renderSourceReportWorkspace(scanId) {
   const activeHuman = humanizeFinding(activeFinding, extName);
   const sev = String(activeFinding.severity || 'medium').toLowerCase();
   const techTitle = activeFinding.title || activeFinding.name || 'Security Finding';
+  const safeLineStart = safeInt(activeFinding.line_start);
+  const lineSuffix = safeLineStart > 0 ? ':' + safeLineStart : '';
   const locStr = activeFinding.file_path
-    ? activeFinding.file_path + (activeFinding.line_start ? ':' + activeFinding.line_start : '')
+    ? String(activeFinding.file_path) + lineSuffix
     : '';
+  const cvssNum = activeFinding.cvss !== null && activeFinding.cvss !== undefined ? Number(activeFinding.cvss) : NaN;
   const narrativeMd = extractNarrativeMarkdown(activeFinding);
   const showTechBody = Boolean(state.reportTechOpen);
 
@@ -143,8 +146,8 @@ export function renderSourceReportWorkspace(scanId) {
     '<div class="oca-tech-body">' +
       '<div class="oca-labels-row" style="margin-top:0;margin-bottom:8px;">' +
         (activeFinding.cwe ? '<span class="label label-default">' + esc(activeFinding.cwe) + '</span>' : '') +
-        (activeFinding.cvss !== null && activeFinding.cvss !== undefined
-          ? '<span class="label label-default">CVSS ' + esc(Number(activeFinding.cvss).toFixed(1)) + '</span>'
+        (Number.isFinite(cvssNum)
+          ? '<span class="label label-default">CVSS ' + esc(cvssNum.toFixed(1)) + '</span>'
           : '') +
         (activeFinding.vulnclass ? '<span class="label label-info">' + esc(activeFinding.vulnclass) + '</span>' : '') +
       '</div>' +
@@ -244,7 +247,7 @@ export function renderSourceReportWorkspace(scanId) {
             '<button type="button" id="oca-toggle-tech-details" class="oca-tech-toggle" aria-expanded="' + (showTechBody ? 'true' : 'false') + '">' +
               '<span>' + (showTechBody ? '&#9662; ' : '&#9656; ') + 'Technical Details &amp; Fix Patch (for Developers)</span>' +
               '<span class="oca-tech-toggle-meta">' +
-                (activeFinding.file_path ? '<code>' + esc(shortFileName(activeFinding.file_path)) + (activeFinding.line_start ? ':' + activeFinding.line_start : '') + '</code>' : '') +
+                (activeFinding.file_path ? '<code>' + esc(shortFileName(activeFinding.file_path) + lineSuffix) + '</code>' : '') +
                 (activeFinding.cwe ? '<span>&middot; ' + esc(activeFinding.cwe) + '</span>' : '') +
               '</span>' +
             '</button>' +

@@ -257,6 +257,7 @@ export async function loadInitialState(isRetry, preserveScanResults) {
     } else {
       markApiOnline();
     }
+    state.canModify = res.can_modify !== false;
     state.license = res.license || null;
     if (typeof res.has_api_key === 'boolean') cfg.hasApiKey = res.has_api_key;
     if (typeof res.key_prefix === 'string') cfg.keyPrefix = res.key_prefix;

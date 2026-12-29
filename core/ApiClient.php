@@ -99,6 +99,60 @@ final class ApiClient
         return true;
     }
 
+    /**
+     * Validates that a plugin update/release URL uses HTTPS on a trusted OCAudit host:
+     * - https://github.com/ocaudit/ocaudit-extension/...
+     * - https://opencartaudit.com/... (or www.opencartaudit.com / extension.opencartaudit.com)
+     */
+    public static function isTrustedReleaseUrl(?string $url): bool
+    {
+        if (!self::isSafeHttpUrl($url)) {
+            return false;
+        }
+        $trimmed = trim((string) $url, ' ');
+        $parts = parse_url($trimmed);
+        if (!is_array($parts)) {
+            return false;
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        if ($scheme !== 'https') {
+            return false;
+        }
+        if (isset($parts['port']) && (int) $parts['port'] !== 443) {
+            return false;
+        }
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        if ($host === 'github.com') {
+            $path = (string) ($parts['path'] ?? '');
+            $decodedPath = rawurldecode($path);
+            if (
+                $path !== '/ocaudit/ocaudit-extension'
+                && strncmp($path, '/ocaudit/ocaudit-extension/', 27) !== 0
+            ) {
+                return false;
+            }
+            if (
+                strpos($path, '..') !== false
+                || strpos($path, '//') !== false
+                || strpos($decodedPath, '..') !== false
+                || strpos($decodedPath, '//') !== false
+                || strpos($decodedPath, '\\') !== false
+                || preg_match('/[\x00-\x1f\x7f]/', $decodedPath) === 1
+            ) {
+                return false;
+            }
+            return true;
+        }
+        if (
+            $host === 'opencartaudit.com'
+            || $host === 'www.opencartaudit.com'
+            || $host === 'extension.opencartaudit.com'
+        ) {
+            return true;
+        }
+        return false;
+    }
+
     public static function isValidUuid(string $value): bool
     {
         return preg_match(self::UUID_PATTERN, $value) === 1;
@@ -627,11 +681,11 @@ final class ApiClient
             ) {
                 $age = time() - (int) $cached['checked_at_ts'];
                 if ($age >= 0 && $age < self::UPDATE_CACHE_TTL_SECONDS) {
-                    $cached['release_notes_url'] = self::sanitizeExternalUrl(
+                    $cached['release_notes_url'] = self::sanitizeTrustedReleaseUrl(
                         is_string($cached['release_notes_url'] ?? null) ? $cached['release_notes_url'] : null,
                         self::DEFAULT_RELEASE_NOTES_URL
                     );
-                    $cached['download_url'] = self::sanitizeExternalUrl(
+                    $cached['download_url'] = self::sanitizeTrustedReleaseUrl(
                         is_string($cached['download_url'] ?? null) ? $cached['download_url'] : null,
                         self::DEFAULT_DOWNLOAD_URL
                     );
@@ -656,11 +710,11 @@ final class ApiClient
                 'latest_version'    => $latest,
                 'update_available'  => $updateAvailable,
                 'changelog'         => is_string($d['changelog'] ?? null) ? $d['changelog'] : null,
-                'release_notes_url' => self::sanitizeExternalUrl(
+                'release_notes_url' => self::sanitizeTrustedReleaseUrl(
                     is_string($d['release_notes_url'] ?? null) ? $d['release_notes_url'] : null,
                     self::DEFAULT_RELEASE_NOTES_URL
                 ),
-                'download_url'      => self::sanitizeExternalUrl(
+                'download_url'      => self::sanitizeTrustedReleaseUrl(
                     is_string($d['download_url'] ?? null) ? $d['download_url'] : null,
                     self::DEFAULT_DOWNLOAD_URL
                 ),
@@ -1217,6 +1271,11 @@ final class ApiClient
     private static function sanitizeExternalUrl(?string $url, string $fallback): string
     {
         return self::isSafeHttpUrl($url) ? trim((string) $url) : $fallback;
+    }
+
+    private static function sanitizeTrustedReleaseUrl(?string $url, string $fallback): string
+    {
+        return self::isTrustedReleaseUrl($url) ? trim((string) $url) : $fallback;
     }
 
     private static function stripControlChars(string $value): string

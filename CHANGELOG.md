@@ -4,6 +4,22 @@ All notable changes to the **OCAudit Security Scanner** OpenCart extension are d
 
 ---
 
+## [1.0.2] - 2026-12-30
+
+### Security
+- **Fixed Deep Scan report `line_start` escaping (XSS hardening):** Normalized and escaped `line_start` as a non-negative integer across `ui/src/report-view.js` and `ui/src/index.js` so untrusted API values can never inject HTML into OpenCart Admin.
+- **Client-side secret scanning, redaction, and pre-upload file preview for Deep Source Scans:** Expanded `ExtensionPackager` filename exclusions to block key and service-account JSONs (`*-key.json`, `*adminsdk*.json`, `*firebase*.json`, `*oauth*.json`, etc.), added client-side content inspection that skips PEM private keys and service-account key blobs under any filename and redacts hardcoded provider keys/tokens/passwords in-place while preserving line numbers, and added a pre-upload file list preview inside the Deep Scan modal.
+- **Closed `ocaudit` filename evasion in malware & extension scans:** Removed blanket `ocaudit` substring exclusions from `StoreFactsCollector` webshell detection, `ExtensionManifestCollector`, and `ExtensionPackager` (replacing self-exclusions with exact canonical plugin path matching in `EnvironmentContext::isOwnPluginFile()` and removing OCMOD/VQMod self-skips).
+- **Enforced admin `modify` permission on scan execution and Deep Scan reports:** `AjaxDispatcher` now requires `POST` + `modify` permission for `scan_step` and requires `modify` permission for `get_source_scan`, `list_source_scans`, and `source_scan_targets`, preventing view-only admin staff from running scans or reading proof-of-concept exploit details.
+- **Restricted update `download_url` and `release_notes_url` to HTTPS trusted hosts:** Added `ApiClient::isTrustedReleaseUrl()` and client-side `safeReleaseUrl()` allowing only `https://github.com/ocaudit/ocaudit-extension/...` and `https://opencartaudit.com` / `https://extension.opencartaudit.com`.
+
+### Changed
+- **Improved data-handling transparency:** Clarified `README.md` regarding local aggregate `COUNT` queries on `oc_customer` and `oc_customer_login` (zero personal records read or transmitted) and added an explicit data disclosure note under **Start Scan** in OpenCart Admin.
+
+Thanks to [@Khnaz35](https://github.com/Khnaz35) for responsibly reporting these findings in [#1](https://github.com/ocaudit/ocaudit-extension/issues/1).
+
+---
+
 ## [1.0.1] - 2026-12-29
 
 ### Added
