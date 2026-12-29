@@ -72,15 +72,22 @@ export function renderSourceScansTab() {
   const defaultPaid = getDefaultPaidPlan();
 
   if (!hasSourceScanAccess()) {
+    const trialLabel = trial
+      ? (/^start\b/i.test(String(trial.name || '')) ? String(trial.name) : 'Start ' + String(trial.name || '7-Day Free Trial'))
+      : '';
     return (
       '<div class="alert alert-info clearfix" style="margin-bottom:0;" role="status">' +
         (trial || defaultPaid
           ? '<div class="pull-right oca-banner-actions">' +
-              (trial ? '<button type="button" class="btn btn-default btn-xs" data-open-checkout="' + esc(trial.tier) + '">' + esc(trial.name) + '</button> ' : '') +
-              (defaultPaid ? '<button type="button" class="btn btn-primary btn-xs" data-open-checkout="' + esc(defaultPaid.tier) + '">' + esc(getPaidCtaLabel()) + '</button>' : '') +
+              (trial
+                ? '<button type="button" class="btn btn-success btn-xs" data-start-instant-trial="1" ' + (state.startingTrial ? 'disabled' : '') + '>' +
+                    (state.startingTrial ? 'Activating...' : esc(trialLabel)) +
+                  '</button> '
+                : '') +
+              (defaultPaid ? '<button type="button" class="btn btn-default btn-xs" data-open-checkout="' + esc(defaultPaid.tier) + '">' + esc(getPaidCtaLabel()) + '</button>' : '') +
             '</div>'
           : '') +
-        '<i class="fa fa-lock" aria-hidden="true"></i> <strong>Deep Source Scan</strong> analyzes extension source code line-by-line with verified fix patches. Available on Trial and paid plans.' +
+        '<i class="fa fa-lock" aria-hidden="true"></i> <strong>Deep Source Scan</strong> analyzes extension source code line-by-line with verified fix patches. Start a 1-click free trial (no email or card) to run 3 scans.' +
       '</div>'
     );
   }

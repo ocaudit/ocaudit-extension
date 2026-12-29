@@ -33,15 +33,23 @@ function renderLockedBanner() {
   if (high > 0) parts.push(high + ' High');
   const summaryText = parts.length > 0 ? parts.join(' and ') : String(total) + ' high-severity';
 
+  const trialLabel = trial
+    ? (/^start\b/i.test(String(trial.name || '')) ? String(trial.name) : 'Start ' + String(trial.name || '7-Day Free Trial'))
+    : '';
+
   return (
     '<div class="alert alert-warning clearfix" role="status">' +
       (trial || defaultPaid
         ? '<div class="pull-right oca-banner-actions">' +
-            (trial ? '<button type="button" class="btn btn-default btn-xs" data-open-checkout="' + esc(trial.tier) + '">' + esc(trial.name) + '</button> ' : '') +
-            (defaultPaid ? '<button type="button" class="btn btn-primary btn-xs" data-open-checkout="' + esc(defaultPaid.tier) + '">' + esc(getPaidCtaLabel()) + '</button>' : '') +
+            (trial
+              ? '<button type="button" class="btn btn-success btn-xs" data-start-instant-trial="1" ' + (state.startingTrial ? 'disabled' : '') + '>' +
+                  (state.startingTrial ? 'Activating...' : esc(trialLabel)) +
+                '</button> '
+              : '') +
+            (defaultPaid ? '<button type="button" class="btn btn-default btn-xs" data-open-checkout="' + esc(defaultPaid.tier) + '">' + esc(getPaidCtaLabel()) + '</button>' : '') +
           '</div>'
         : '') +
-      '<i class="fa fa-lock" aria-hidden="true"></i> <strong>' + esc(summaryText) + ' finding(s) locked on Free plan.</strong> Upgrade to view details and remediation.' +
+      '<i class="fa fa-lock" aria-hidden="true"></i> <strong>' + esc(summaryText) + ' finding(s) locked on Free plan.</strong> Start your 1-click free trial (no email or card) to view details and fixes.' +
     '</div>'
   );
 }

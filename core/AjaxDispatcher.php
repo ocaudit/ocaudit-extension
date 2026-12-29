@@ -354,7 +354,7 @@ final class AjaxDispatcher
 
         $email = self::readStringParam($body, 'email');
         $name = self::readStringParam($body, 'name');
-        if ($email === '' || strlen($email) > self::MAX_EMAIL_LENGTH || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email !== '' && (strlen($email) > self::MAX_EMAIL_LENGTH || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
             return $this->respond(400, [
                 'ok'      => false,
                 'error'   => 'INVALID_EMAIL',

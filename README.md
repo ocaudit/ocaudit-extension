@@ -6,7 +6,7 @@ After a store migration, can PHP still write to your configuration files? Is sto
 
 The MIT-licensed extension runs a **free standard audit** on one store without an OCAudit account, payment card or core file edits. The standard audit sends store and configuration metadata, extension identifiers and file hashes to the OCAudit API for evaluation.
 
-An optional **7-day trial** includes 3 Deep Source Code Scans. Activate it with an email address. No card is required. Starting a Deep Source Code Scan uploads the selected extension code for remote analysis. Only submit code you have permission to share.
+An optional **7-day trial** includes 3 Deep Source Code Scans and all Critical & High vulnerability fixes. Activate it in 1 click directly inside OpenCart Admin without an email address or payment card. Starting a Deep Source Code Scan uploads the selected extension code for remote analysis. Only submit code you have permission to share.
 
 ## Download for Your OpenCart Version
 

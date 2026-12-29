@@ -9,7 +9,7 @@ namespace OCAudit\Core;
  */
 final class EnvironmentContext
 {
-    public const PLUGIN_VERSION = '1.0.0';
+    public const PLUGIN_VERSION = '1.0.1';
 
     private const CACHE_PHP_GUARD = "<?php exit; ?>\n";
     private const MAX_SANITIZE_DEPTH = 64;

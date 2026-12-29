@@ -561,17 +561,36 @@ final class ApiClient
 
     /**
      * Issues a free trial license key via POST /v1/orders/trial.
+     * Email is optional — when omitted, the API issues a 1-click store-domain trial.
      *
      * @return array<string, mixed>
      */
-    public function createTrialOrder(string $email, string $name = ''): array
+    public function createTrialOrder(string $email = '', string $name = '', string $domain = ''): array
     {
-        $payload = [
-            'email' => trim($email),
-        ];
+        $payload = [];
+        $cleanDomain = substr(trim($domain !== '' ? $domain : $this->ctx->storeUrl), 0, 255);
+        if ($cleanDomain !== '') {
+            $payload['domain'] = $cleanDomain;
+        }
+
+        $cleanEmail = trim($email);
+        if ($cleanEmail !== '') {
+            $payload['email'] = $cleanEmail;
+        }
+
         $cleanName = self::truncateUtf8(trim(self::stripControlChars($name)), 120);
         if ($cleanName !== '') {
             $payload['name'] = $cleanName;
+        }
+
+        if (!isset($payload['domain']) && !isset($payload['email'])) {
+            return [
+                'ok'              => false,
+                'status'          => 400,
+                'error'           => 'INVALID_TRIAL_REQUEST',
+                'message'         => 'Store domain or email address is required to start a free trial.',
+                'api_unreachable' => false,
+            ];
         }
 
         $response = $this->request('POST', '/v1/orders/trial', null, $payload);

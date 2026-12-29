@@ -164,6 +164,14 @@ return static function (TestRunner $t, string $extensionRoot): void {
 
             $t->assertTrue(ApiClient::isValidUuid('11111111-2222-4333-8444-555555555555'));
             $t->assertFalse(ApiClient::isValidUuid("11111111-2222-4333-8444-555555555555\n"));
+
+            // Empty store URL + empty email fails locally before network call
+            $ctxNoUrl = TestHelper::makeContext($ws, '3.0.4.0', null, null, ['store_url' => '']);
+            $apiNoUrl = new ApiClient($ctxNoUrl);
+            $emptyTrial = $apiNoUrl->createTrialOrder('', '', '');
+            $t->assertFalse($emptyTrial['ok']);
+            $t->assertSame(400, $emptyTrial['status']);
+            $t->assertSame('INVALID_TRIAL_REQUEST', $emptyTrial['error']);
         } finally {
             $ws->cleanup();
         }

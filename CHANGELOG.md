@@ -4,6 +4,18 @@ All notable changes to the **OCAudit Security Scanner** OpenCart extension are d
 
 ---
 
+## [1.0.1] - 2026-12-29
+
+### Added
+- **1-Click No-Email 7-Day Free Trial:** Start your 7-day free trial (unlocking all Critical & High findings and 3 Deep Source Code Scans) in a single click directly inside OpenCart Admin without entering an email address or credit card.
+- **Automatic finding unlock after trial activation:** When you activate the free trial while Critical or High findings are locked on your store audit, OCAudit automatically refreshes the scan so full remediation steps appear immediately.
+
+### Changed
+- **Streamlined plan modal:** Selecting the 7-Day Free Trial inside the plan comparison dialog now hides billing inputs and activates in one click; paid Pro and Agency plans continue to use standard invoicing.
+- **Optional email in `start_trial` API flow:** `ApiClient::createTrialOrder()` now sends the store domain automatically so domain-bound trials activate cleanly without requiring an email address, while preserving backward compatibility when an email is provided.
+
+---
+
 ## [1.0.0] - 2026-12-05
 
 ### Added

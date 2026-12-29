@@ -576,6 +576,22 @@ test('checkout modal groups monthly/yearly plans with toggle, side-by-side compa
   assert.match(yearlyHtml, /Save \$79/);
   assert.match(yearlyHtml, /Create Invoice &mdash; \$149/);
 
+  // 2b. Selecting Free Trial inside modal hides email input and shows 1-click instant activation callout
+  openCheckoutModal('trial', 'deep_scan');
+  assert.equal(state.checkoutTab, 'trial');
+  const trialModalHtml = renderModal();
+  assert.match(trialModalHtml, /Instant 1-click activation for this store/);
+  assert.match(trialModalHtml, /No email address or credit card required/);
+  assert.doesNotMatch(trialModalHtml, /id="oca-checkout-email"/);
+  assert.match(trialModalHtml, /id="oca-checkout-submit"[^>]*>Start 7-Day Free Trial/);
+
+  // 2c. Locked Deep Source Scans banner offers 1-click instant trial trigger
+  state.license = null;
+  state.sourceQuota = null;
+  const lockedDeepHtml = renderSourceScansTab();
+  assert.match(lockedDeepHtml, /data-start-instant-trial="1"/);
+  assert.match(lockedDeepHtml, /Start 7-Day Free Trial/);
+
   // 3. Trial-licensed store: 2 side-by-side cards (Pro | Agency), Free Trial hidden, Monthly default
   state.license = { ok: true, data: { plan_tier: 'trial', subscription_status: 'trialing' } };
   openCheckoutModal('', 'deep_scan');

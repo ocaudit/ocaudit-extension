@@ -269,4 +269,75 @@ return static function (TestRunner $t, string $extensionRoot): void {
             $ws->cleanup();
         }
     });
+
+    $t->test('start_trial supports 1-click no-email activation via store domain while still validating non-empty emails', function (TestRunner $t): void {
+        $ws = new TempWorkspace('oca_ajax_trial_');
+        $server = new LoopbackApiServer();
+        try {
+            $server->setRoutes([
+                'POST /v1/orders/trial' => [
+                    'status' => 201,
+                    'json'   => [
+                        'plan_tier'   => 'trial',
+                        'license_key' => 'oca_live_trial_12345678901234567890',
+                        'key_prefix'  => 'oca_live_trial_12',
+                    ],
+                ],
+                'POST /v1/license/activate' => [
+                    'status' => 200,
+                    'json'   => [
+                        'plan_tier'           => 'trial',
+                        'subscription_status' => 'trialing',
+                        'domain'              => 'shop.example.test',
+                        'features'            => ['source_scans_per_month' => 3],
+                    ],
+                ],
+                'GET /v1/source-scans' => [
+                    'status' => 200,
+                    'json'   => [
+                        'scans' => [],
+                        'quota' => ['monthly_limit' => 3, 'used_this_month' => 0],
+                    ],
+                ],
+            ]);
+
+            $settings = new MockSettings([
+                'module_ocaudit_status'  => 1,
+                'module_ocaudit_api_key' => '',
+            ]);
+            $ctx = TestHelper::makeContext($ws, '3.0.4.0', null, $settings);
+            $api = new ApiClient($ctx);
+            $engine = new AuditEngine($ctx, $api);
+            $dispatcher = new AjaxDispatcher($ctx, $api, $engine, 'module_ocaudit_');
+
+            // Invalid email supplied explicitly is still rejected locally
+            $badEmail = $dispatcher->handle('start_trial', 'POST', [], ['email' => 'not-an-email'], true);
+            $t->assertSame(400, $badEmail['status']);
+            $t->assertSame('INVALID_EMAIL', $badEmail['payload']['error']);
+
+            // 1-click empty body activates trial with store domain and saves API key
+            $res = $dispatcher->handle('start_trial', 'POST', [], [], true);
+            $t->assertSame(200, $res['status']);
+            $t->assertTrue($res['payload']['ok']);
+            $t->assertTrue($res['payload']['activated']);
+            $t->assertTrue($res['payload']['has_api_key']);
+            $t->assertSame('oca_live_trial_12345678901234567890', $settings->get('module_ocaudit_api_key'));
+
+            $trialReq = null;
+            foreach ($server->getRequests() as $req) {
+                if (($req['method'] ?? '') === 'POST' && ($req['path'] ?? '') === '/v1/orders/trial') {
+                    $trialReq = $req;
+                    break;
+                }
+            }
+            $t->assertTrue(is_array($trialReq), 'Expected POST /v1/orders/trial request');
+            $body = json_decode((string) ($trialReq['body'] ?? ''), true);
+            $t->assertTrue(is_array($body), 'Expected JSON body for /v1/orders/trial');
+            $t->assertArrayHasKey('domain', $body, '1-click trial must send store domain');
+            $t->assertArrayNotHasKey('email', $body, '1-click trial must omit email when not supplied');
+        } finally {
+            $server->stop();
+            $ws->cleanup();
+        }
+    });
 };

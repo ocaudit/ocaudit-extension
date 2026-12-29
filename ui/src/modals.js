@@ -34,6 +34,7 @@ import {
   markApiOffline,
   callAction,
   applySourceScansPayload,
+  runAudit,
 } from './api.js';
 
 function captureModalTrigger() {
@@ -235,30 +236,28 @@ export async function handleCreateProOrder(ev) {
   }
 }
 
-export async function handleStartTrial(ev) {
-  ev.preventDefault();
-  if (state.modalSubmitting) return;
-  const emailInput = root ? root.querySelector('#oca-checkout-email') : null;
-  const nameInput = root ? root.querySelector('#oca-checkout-name') : null;
-  const email = (emailInput ? emailInput.value : state.checkoutEmail).trim();
-  const name = (nameInput ? nameInput.value : state.checkoutName).trim();
-  state.checkoutEmail = email;
-  state.checkoutName = name;
+async function activateFreeTrial(fromModal) {
+  if (state.startingTrial || state.modalSubmitting) return;
 
-  if (!isValidEmail(email)) {
-    state.modalError = 'Enter a valid email address.';
-    triggerRender();
-    return;
+  const fromDeepScanReason = Boolean(fromModal && state.checkoutReason === 'deep_scan');
+  const hadLockedFindings = Boolean(state.lockedFindings && safeInt(state.lockedFindings.total) > 0);
+
+  state.startingTrial = true;
+  if (fromModal) {
+    state.modalSubmitting = true;
+    state.modalError = null;
+  } else {
+    state.licenseMsg = null;
   }
-
-  state.modalSubmitting = true;
-  state.modalError = null;
   triggerRender();
 
   try {
-    const res = await callAction('start_trial', { email: email, name: name });
-    if (!res.ok) {
-      throw new Error(res.message || 'Unable to activate free trial.');
+    const res = await callAction('start_trial', {});
+    if (!res || !res.ok) {
+      if (res && res.api_unreachable) {
+        markApiOffline(res.message || SERVICE_UNAVAILABLE_MSG);
+      }
+      throw new Error((res && res.message) || 'Unable to activate free trial.');
     }
     markApiOnline();
     cfg.hasApiKey = Boolean(res.has_api_key);
@@ -269,19 +268,47 @@ export async function handleStartTrial(ev) {
     state.apiKeyDraft = '';
     applySourceScansPayload(res.source_scans);
     const trialObj = getTrialPlan();
+    const trialName = (trialObj && trialObj.name) || '7-Day Free Trial';
     state.licenseMsg = {
       ok: true,
-      text: (trialObj && trialObj.name ? trialObj.name : 'Free Trial') + ' activated! Re-run Start Scan to unlock all findings.',
+      text: hadLockedFindings && !fromDeepScanReason
+        ? trialName + ' activated! Unlocking your Critical & High findings...'
+        : trialName + ' activated! Critical & High findings and Deep Source Scans are now unlocked.',
     };
+    state.startingTrial = false;
     state.modalSubmitting = false;
     state.modalOpen = false;
+    state.checkoutReason = null;
     syncPolling();
     triggerRender();
+
+    if (fromDeepScanReason) {
+      openSourceScanModal();
+    } else if (hadLockedFindings && !state.scanning) {
+      runAudit();
+    }
   } catch (err) {
+    state.startingTrial = false;
     state.modalSubmitting = false;
-    state.modalError = err.message || 'Failed to start free trial.';
+    const msg = (err && err.message) || 'Failed to start free trial.';
+    if (fromModal) {
+      state.modalError = msg;
+    } else {
+      state.licenseMsg = { ok: false, text: msg };
+    }
     triggerRender();
   }
+}
+
+export async function handleInstantTrial() {
+  return activateFreeTrial(false);
+}
+
+export async function handleStartTrial(ev) {
+  if (ev && typeof ev.preventDefault === 'function') {
+    ev.preventDefault();
+  }
+  return activateFreeTrial(true);
 }
 
 export async function checkPendingOrder(silent) {
@@ -768,7 +795,7 @@ function renderCheckoutModal() {
       }
     }
     if (isTrial) {
-      specs.push('Instant activation, no card');
+      specs.push('1-click activation, no email or card');
     } else if (isYearly) {
       specs.push('Single annual invoice');
     } else {
@@ -805,7 +832,7 @@ function renderCheckoutModal() {
       if (isTrial) {
         const trialDays = safeInt(plan.trial_days) || 7;
         priceMainHtml = '<span class="oca-plan-amount">Free</span><span class="oca-plan-unit"> / ' + trialDays + ' days</span>';
-        priceSubHtml = 'No credit card required';
+        priceSubHtml = 'No email or credit card required';
       } else if (isYearly) {
         const monthlyEq = formatPrice(Number(plan.price_amount || 0) / 12, plan.price_currency);
         const yearlyTotal = formatPrice(plan.price_amount, plan.price_currency);
@@ -903,18 +930,23 @@ function renderCheckoutModal() {
               '<div class="' + gridColsCls + '" id="oca-plans-grid" role="radiogroup" aria-label="Available plans">' +
                 planCardsHtml +
               '</div>' +
-              '<div class="oca-plan-checkout-box">' +
-                '<div class="oca-plan-fields">' +
-                  '<div class="form-group oca-plan-field">' +
-                    '<label for="oca-checkout-email">' + (isTrialSelected ? 'Email' : 'Billing Email') + ' <span class="text-danger">*</span></label>' +
-                    '<input id="oca-checkout-email" type="email" class="form-control input-sm" required placeholder="you@store.com" value="' + esc(state.checkoutEmail) + '" ' + (state.modalSubmitting ? 'disabled' : '') + ' />' +
-                  '</div>' +
-                  '<div class="form-group oca-plan-field">' +
-                    '<label for="oca-checkout-name">Name / Company <span class="text-muted" style="font-weight:normal;">(optional)</span></label>' +
-                    '<input id="oca-checkout-name" type="text" class="form-control input-sm" placeholder="Store Owner" value="' + esc(state.checkoutName) + '" ' + (state.modalSubmitting ? 'disabled' : '') + ' />' +
-                  '</div>' +
-                '</div>' +
-              '</div>' +
+              (isTrialSelected
+                ? '<div class="oca-plan-checkout-box oca-plan-checkout-box--instant">' +
+                    '<i class="fa fa-bolt" aria-hidden="true"></i> ' +
+                    '<strong>Instant 1-click activation for this store.</strong> No email address or credit card required.' +
+                  '</div>'
+                : '<div class="oca-plan-checkout-box">' +
+                    '<div class="oca-plan-fields">' +
+                      '<div class="form-group oca-plan-field">' +
+                        '<label for="oca-checkout-email">Billing Email <span class="text-danger">*</span></label>' +
+                        '<input id="oca-checkout-email" type="email" class="form-control input-sm" required placeholder="you@store.com" value="' + esc(state.checkoutEmail) + '" ' + (state.modalSubmitting ? 'disabled' : '') + ' />' +
+                      '</div>' +
+                      '<div class="form-group oca-plan-field">' +
+                        '<label for="oca-checkout-name">Name / Company <span class="text-muted" style="font-weight:normal;">(optional)</span></label>' +
+                        '<input id="oca-checkout-name" type="text" class="form-control input-sm" placeholder="Store Owner" value="' + esc(state.checkoutName) + '" ' + (state.modalSubmitting ? 'disabled' : '') + ' />' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>') +
 
               (state.modalError
                 ? '<div class="alert alert-danger" style="margin:12px 0 0;padding:8px 12px;font-size:12px;" role="alert">' + esc(state.modalError) + '</div>'
@@ -925,7 +957,7 @@ function renderCheckoutModal() {
                 '<strong>' + esc(activeSelected.name) + '</strong> &middot; ' + esc(selectedCycleLabel) +
               '</span>' +
               '<button type="button" class="btn btn-default" id="oca-modal-cancel" ' + (state.modalSubmitting ? 'disabled' : '') + '>Cancel</button>' +
-              '<button type="submit" class="btn ' + (isTrialSelected ? 'btn-success' : 'btn-primary') + '" ' + (state.modalSubmitting ? 'disabled' : '') + '>' +
+              '<button type="submit" id="oca-checkout-submit" class="btn ' + (isTrialSelected ? 'btn-success' : 'btn-primary') + '" ' + (state.modalSubmitting ? 'disabled' : '') + '>' +
                 (state.modalSubmitting
                   ? '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> ' + (isTrialSelected ? 'Activating...' : 'Creating invoice...')
                   : isTrialSelected

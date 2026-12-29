@@ -49,6 +49,7 @@ import {
   openCheckoutModal,
   switchCheckoutBillingCycle,
   handleCreateProOrder,
+  handleInstantTrial,
   handleStartTrial,
   checkPendingOrder,
   handleClearPendingOrder,
@@ -124,10 +125,15 @@ function render() {
           '<i class="fa fa-clock-o" aria-hidden="true"></i> Complete Payment' +
         '</button>';
     } else if (!licData) {
+      const trialLabel = trial
+        ? (/^start\b/i.test(String(trial.name || '')) ? String(trial.name) : 'Start ' + String(trial.name || '7-Day Free Trial'))
+        : '';
       upgradeBtn =
         (trial
-          ? '<button type="button" id="oca-start-trial-btn" class="btn btn-success" data-open-checkout="' + esc(trial.tier) + '">' +
-              '<i class="fa fa-gift" aria-hidden="true"></i> ' + esc(trial.name) +
+          ? '<button type="button" id="oca-start-trial-btn" class="btn btn-success" data-start-instant-trial="1" ' + (state.startingTrial ? 'disabled' : '') + '>' +
+              (state.startingTrial
+                ? '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Activating Trial...'
+                : '<i class="fa fa-bolt" aria-hidden="true"></i> ' + esc(trialLabel)) +
             '</button>'
           : '') +
         (defaultPaid
@@ -316,6 +322,7 @@ function render() {
     runtime.pendingModalFocus = false;
     const focusTarget =
       root.querySelector('#oca-checkout-email') ||
+      root.querySelector('#oca-checkout-submit') ||
       root.querySelector('#oca-modal-close') ||
       root.querySelector('#oca-modal-cancel');
     if (focusTarget && typeof focusTarget.focus === 'function') {
@@ -390,6 +397,13 @@ function render() {
       }
     });
   }
+
+  root.querySelectorAll('[data-start-instant-trial]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      handleInstantTrial();
+    });
+  });
 
   root.querySelectorAll('[data-open-checkout]').forEach((el) => {
     el.addEventListener('click', (ev) => {
